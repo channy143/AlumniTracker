@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { supabase } from '../services/supabase';
 import { authenticate } from '../middleware/auth';
-import { getPesoEventsAndAnnouncements, PESO_FB_PAGE_URL } from '../services/pesoFacebookService';
+import {
+  getPesoEventsAndAnnouncements,
+  PESO_FB_PAGE_URL,
+  sanitizePesoImageUrl,
+  sanitizePesoImageList,
+} from '../services/pesoFacebookService';
 
 const router = Router();
 
@@ -27,22 +32,26 @@ router.get('/', authenticate, async (req, res, next) => {
       result = events || [];
     }
 
-    const dbEvents = result.map((e: any) => ({
-      id: e.id,
-      name: e.title,
-      description: e.content || '',
-      date: e.event_date
-        ? new Date(e.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-        : (e.created_at ? new Date(e.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : ''),
-      event_date: e.event_date || null,
-      time: e.event_time || '',
-      location: e.event_location || '',
-      organizer: e.company || '',
-      banner: e.image_url || '',
-      registration_link: e.job_url || '',
-      gallery: e.event_gallery || [],
-      created_at: e.created_at,
-    }));
+    const dbEvents = result.map((e: any) => {
+      const cleanGallery = sanitizePesoImageList(e.event_gallery, []);
+      const cleanBanner = sanitizePesoImageUrl(e.image_url, cleanGallery[0] || '') || '';
+      return {
+        id: e.id,
+        name: e.title,
+        description: e.content || '',
+        date: e.event_date
+          ? new Date(e.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+          : (e.created_at ? new Date(e.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : ''),
+        event_date: e.event_date || null,
+        time: e.event_time || '',
+        location: e.event_location || '',
+        organizer: e.company || '',
+        banner: cleanBanner,
+        registration_link: e.job_url || '',
+        gallery: cleanGallery,
+        created_at: e.created_at,
+      };
+    });
 
     // Fetch official PESO Facebook events (e.g. City of Naga Year-End Job Fair)
     let pesoEvents: any[] = [];
@@ -69,9 +78,16 @@ router.get('/', authenticate, async (req, res, next) => {
             created_at: p.created_at,
           };
         });
-    } catch {}
+    } catch { }
 
-    const combinedEvents = [...pesoEvents, ...dbEvents];
+    const pesoEventKeys = new Set(
+      pesoEvents.map((e) => `${(e.name || '').trim().toLowerCase()}|${(e.organizer || '').trim().toLowerCase()}`)
+    );
+    const dedupedDbEvents = dbEvents.filter(
+      (e) => !pesoEventKeys.has(`${(e.name || '').trim().toLowerCase()}|${(e.organizer || '').trim().toLowerCase()}`)
+    );
+
+    const combinedEvents = [...pesoEvents, ...dedupedDbEvents];
     res.json(combinedEvents);
   } catch (err) { next(err); }
 });

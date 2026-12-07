@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { supabase } from '../services/supabase';
 import { authenticate } from '../middleware/auth';
-import { getPesoEventsAndAnnouncements } from '../services/pesoFacebookService';
+import { getPesoEventsAndAnnouncements, sanitizePesoImageUrl } from '../services/pesoFacebookService';
 
 const router = Router();
 
@@ -55,7 +55,7 @@ router.get('/', authenticate, async (_req, res, next) => {
       id: a.id,
       title: a.title,
       content: a.content,
-      image_url: a.image_url || null,
+      image_url: sanitizePesoImageUrl(a.image_url, null),
       document_url: a.document_url || null,
       is_pinned: !!a.is_pinned,
       created_at: a.created_at,
@@ -73,7 +73,7 @@ router.get('/', authenticate, async (_req, res, next) => {
         id: p.id,
         title: p.title,
         content: p.content,
-        image_url: p.image_url || null,
+        image_url: sanitizePesoImageUrl(p.image_url, null),
         document_url: null,
         is_pinned: (p.tag || '').toLowerCase().includes('pinned') || false,
         created_at: p.created_at,
@@ -98,7 +98,7 @@ router.get('/', authenticate, async (_req, res, next) => {
           created_by: 'PESO - City of Naga, Cebu',
           linked_survey: null,
         }));
-    } catch {}
+    } catch { }
 
     const combined = [...itemsFromAnnouncements, ...itemsFromFeed, ...pesoAnnouncements];
 

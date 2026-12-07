@@ -16,7 +16,14 @@ import {
   matchMentionsInText,
   notifyMentionedUsers,
 } from '../utils/mentions';
-import { getPesoEventsAndAnnouncements, PESO_FB_PAGE_URL } from '../services/pesoFacebookService';
+import {
+  getPesoEventsAndAnnouncements,
+  PESO_FB_PAGE_URL,
+  isExpiredOrInvalidFbCdnUrl,
+  sanitizePesoImageUrl,
+  sanitizePesoImageList,
+  PESO_FALLBACK_IMAGES,
+} from '../services/pesoFacebookService';
 
 const router = Router();
 
@@ -52,7 +59,51 @@ async function ensureFeedPostExists(postId: string): Promise<any | null> {
     .eq('id', resolvedId)
     .maybeSingle();
 
-  if (existingPost) return existingPost;
+  if (existingPost) {
+    const hasExpiredImage = isExpiredOrInvalidFbCdnUrl(existingPost.image_url);
+    const hasExpiredGallery =
+      Array.isArray(existingPost.event_gallery) &&
+      existingPost.event_gallery.some((u: any) => isExpiredOrInvalidFbCdnUrl(u));
+
+    if (hasExpiredImage || hasExpiredGallery) {
+      let replacementImage: string | null = null;
+      let replacementGallery: string[] = [];
+
+      try {
+        const pesoItems = await getPesoEventsAndAnnouncements();
+        const matchedPeso = (pesoItems || []).find(
+          (p) => p.id === postId || getDeterministicUuid(p.id) === resolvedId
+        );
+        if (matchedPeso) {
+          replacementGallery = sanitizePesoImageList(matchedPeso.gallery_images, [PESO_FALLBACK_IMAGES.default]);
+          replacementImage = sanitizePesoImageUrl(matchedPeso.poster_url, replacementGallery[0] || null);
+        }
+      } catch {
+        // Fall through to generic sanitization
+      }
+
+      const cleanGallery =
+        replacementGallery.length > 0
+          ? replacementGallery
+          : sanitizePesoImageList(existingPost.event_gallery, []);
+      const cleanImage =
+        replacementImage !== null
+          ? replacementImage
+          : sanitizePesoImageUrl(existingPost.image_url, cleanGallery[0] || null);
+
+      existingPost.image_url = cleanImage;
+      existingPost.event_gallery = cleanGallery;
+
+      // Self-heal the stale shadow row in Supabase in the background
+      void supabase
+        .from('feed_posts')
+        .update({ image_url: cleanImage, event_gallery: cleanGallery })
+        .eq('id', existingPost.id)
+        .then(() => { }, () => { });
+    }
+
+    return existingPost;
+  }
 
   const { data: ann } = await supabase
     .from('announcements')
@@ -259,7 +310,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res, next) => {
       content: a.content,
       author: 'CTU-Naga Alumni Office',
       author_avatar: 'C',
-      image_url: a.image_url,
+      image_url: sanitizePesoImageUrl(a.image_url, null),
       company: null,
       job_url: null,
       tag: a.is_pinned ? 'Pinned Announcement' : 'Announcement',
@@ -371,8 +422,45 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res, next) => {
       // Fallback gracefully if Facebook fetch errors
     }
 
+    const pesoById = new Map<string, any>(pesoFeedPosts.map((p) => [p.id, p]));
+
+    // Ensure any persisted PESO shadow rows in `feed_posts` use fresh non-expired imagery
+    // and sanitize any expired Facebook CDN URLs across all feed items.
+    const refreshedVisiblePosts = visiblePosts.map((p: any) => {
+      const freshPeso = pesoById.get(p.id);
+      if (freshPeso) {
+        const hasExpired =
+          isExpiredOrInvalidFbCdnUrl(p.image_url) ||
+          (Array.isArray(p.event_gallery) && p.event_gallery.some((u: any) => isExpiredOrInvalidFbCdnUrl(u)));
+        if (hasExpired) {
+          void supabase
+            .from('feed_posts')
+            .update({ image_url: freshPeso.image_url, event_gallery: freshPeso.event_gallery })
+            .eq('id', p.id)
+            .then(() => { }, () => { });
+        }
+        return {
+          ...p,
+          image_url: freshPeso.image_url,
+          event_gallery: freshPeso.event_gallery,
+          gallery_images: freshPeso.gallery_images,
+          images: freshPeso.images,
+        };
+      }
+      const cleanGallery = sanitizePesoImageList(p.event_gallery, []);
+      const cleanImage = sanitizePesoImageUrl(p.image_url, cleanGallery[0] || null);
+      if (cleanImage !== p.image_url || (Array.isArray(p.event_gallery) && cleanGallery.length !== p.event_gallery.length)) {
+        return {
+          ...p,
+          image_url: cleanImage,
+          event_gallery: cleanGallery,
+        };
+      }
+      return p;
+    });
+
     const seen = new Set<string>();
-    const merged = [...visiblePosts, ...announcementPosts, ...pesoFeedPosts].filter((p: any) => {
+    const merged = [...refreshedVisiblePosts, ...announcementPosts, ...pesoFeedPosts].filter((p: any) => {
       if (seen.has(p.id)) return false;
       seen.add(p.id);
       return true;
@@ -423,10 +511,10 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res, next) => {
       const liveStats = postLikesList
         ? summarizeLikes(postLikesList)
         : {
-            like_count: 0,
-            reactions_summary: {},
-            top_reactions: [],
-          };
+          like_count: 0,
+          reactions_summary: {},
+          top_reactions: [],
+        };
 
       const mentionedProfiles = hasAnyMention && typeof p.content === 'string' && p.content.includes('@')
         ? matchMentionsInText(p.content, mentionCandidates).map(({ id, name }) => ({ id, name }))
@@ -560,10 +648,10 @@ async function getUserProfilePosts(
 
   const forumPromise = targetProfile?.id
     ? supabase
-        .from('forum_posts')
-        .select('*, group:community_groups(id, name, category)')
-        .eq('author_id', targetProfile.id)
-        .order('created_at', { ascending: false })
+      .from('forum_posts')
+      .select('*, group:community_groups(id, name, category)')
+      .eq('author_id', targetProfile.id)
+      .order('created_at', { ascending: false })
     : Promise.resolve({ data: [] as any[], error: null });
 
   const [{ data: feedPosts, error }, { data: forumPosts }, { data: userLikes }] = await Promise.all([
@@ -988,7 +1076,7 @@ router.post('/', authenticate, validate(createPostSchema), async (req: Authentic
 
     if (error) throw new AppError(error.message, 500);
 
-    addActivity(authorName, 'created', 'a new post').catch(() => {});
+    addActivity(authorName, 'created', 'a new post').catch(() => { });
 
     const combinedExplicit = [
       ...(Array.isArray(mentions) ? mentions : []),
@@ -1001,7 +1089,7 @@ router.post('/', authenticate, validate(createPostSchema), async (req: Authentic
       link: '/?post=' + post.id,
       titlePrefix: 'You Were Mentioned in a Post',
       explicitMentions: combinedExplicit,
-    }).catch(() => {});
+    }).catch(() => { });
 
     const mentionCandidates = post.content.includes('@') ? await fetchAllMentionCandidateProfiles() : [];
     const mentionedProfiles = post.content.includes('@')
@@ -1118,7 +1206,7 @@ async function applyPostReaction(postId: string, userId: string, reaction: strin
       .eq('user_id', userId)
       .maybeSingle();
     const displayName = profile ? `${profile.first_name || ''} ${(profile.last_name || '').charAt(0)}.`.trim() : 'An alumnus';
-    addActivity(displayName, 'reacted to', 'a post').catch(() => {});
+    addActivity(displayName, 'reacted to', 'a post').catch(() => { });
   }
 
   const { data: allLikes, error: countErr } = await supabase
@@ -1152,7 +1240,7 @@ async function applyPostReaction(postId: string, userId: string, reaction: strin
       title: 'New Reaction on Your Post',
       message: `${senderName} reacted ${userReaction || '👍'} to your post.`,
       link: '/?post=' + cleanPostId,
-    }).catch(() => {});
+    }).catch(() => { });
   }
 
   return {
@@ -1233,7 +1321,7 @@ router.post('/:id/comments', authenticate, async (req: AuthenticatedRequest, res
       .update({ comment_count: (curr?.comment_count || 0) + 1 })
       .eq('id', cleanPostId);
 
-    addActivity(displayName, parent_id ? 'replied to a comment on' : 'commented on', 'a post').catch(() => {});
+    addActivity(displayName, parent_id ? 'replied to a comment on' : 'commented on', 'a post').catch(() => { });
 
     // Notify post author if not self
     if (post && post.user_id && post.user_id !== req.user!.userId) {
@@ -1244,7 +1332,7 @@ router.post('/:id/comments', authenticate, async (req: AuthenticatedRequest, res
         title: 'New Comment on Your Post',
         message: `${displayName} commented: "${snippet}"`,
         link: '/?post=' + cleanPostId,
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     // If this is a reply to another comment, notify the parent comment author
@@ -1271,7 +1359,7 @@ router.post('/:id/comments', authenticate, async (req: AuthenticatedRequest, res
           title: 'New Reply to Your Comment',
           message: `${displayName} replied: "${snippet}"`,
           link: '/?post=' + req.params.id,
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 
@@ -1283,7 +1371,7 @@ router.post('/:id/comments', authenticate, async (req: AuthenticatedRequest, res
       titlePrefix: 'You Were Mentioned in a Comment',
       explicitMentions: Array.isArray(mentions) ? mentions : [],
       excludeUserIds: [post?.user_id, parentCommentUserId],
-    }).catch(() => {});
+    }).catch(() => { });
 
     const mentionCandidates = content.includes('@') ? await fetchAllMentionCandidateProfiles() : [];
     const mentionedProfiles = content.includes('@')
@@ -1375,7 +1463,7 @@ router.post('/comments/:id/reaction', authenticate, async (req: AuthenticatedReq
           title: 'Reaction to Your Comment',
           message: `${senderName} reacted ${userReaction || '👍'} to your comment.`,
           link: '/?post=' + c.post_id,
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 

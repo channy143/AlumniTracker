@@ -51,7 +51,7 @@ export default function AnnouncementsPage() {
         const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
         setAnnouncements(list);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, []);
 
@@ -102,7 +102,7 @@ export default function AnnouncementsPage() {
         <div className="bg-white border border-gray-200 rounded-lg px-5 py-4">
           {selected.is_pinned && (
             <div className="flex items-center gap-1.5 text-xs text-orange-600 font-medium mb-2">
-              <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/></svg>
+              <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" /></svg>
               Pinned Announcement
             </div>
           )}
@@ -118,7 +118,15 @@ export default function AnnouncementsPage() {
           </div>
 
           {selected.image_url && (
-            <img src={selected.image_url} alt="" className="w-full rounded-lg mb-3 max-h-72 object-cover" />
+            <img
+              src={selected.image_url}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="w-full rounded-lg mb-3 max-h-72 object-cover"
+            />
           )}
 
           <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">{selected.content}</p>
@@ -198,7 +206,7 @@ export default function AnnouncementsPage() {
           {pinned.map((a) => (
             <div key={a.id} className="bg-white border border-orange-200 border-l-4 border-l-orange-500 rounded-lg px-4 py-3">
               <div className="flex items-center gap-1.5 text-xs text-orange-600 font-medium mb-0.5">
-                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z"/></svg>
+                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor"><path d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" /></svg>
                 Pinned
               </div>
               <h3 className="text-sm font-semibold text-gray-900 mb-1">{a.title}</h3>

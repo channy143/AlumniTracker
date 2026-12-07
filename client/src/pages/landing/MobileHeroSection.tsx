@@ -62,6 +62,8 @@ interface MobileHeroSectionProps {
   activeJobsCount: number;
 }
 
+const MOBILE_HERO_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85';
+
 export function MobileHeroSkeleton() {
   return (
     <div className="flex lg:hidden w-full max-w-2xl mx-auto px-2 sm:px-3 flex-col gap-3.5 animate-pulse select-none">
@@ -197,6 +199,12 @@ export function MobileHeroSection({
               key={`mobile-${selectedJob ? selectedJob.id : 'peso-ctu'}-${currentSlideIdx}`}
               src={currentSlide.image}
               alt={currentSlide.title}
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (e.currentTarget.src !== MOBILE_HERO_FALLBACK_IMAGE) {
+                  e.currentTarget.src = MOBILE_HERO_FALLBACK_IMAGE;
+                }
+              }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -361,6 +369,12 @@ export function MobileHeroSection({
                     <img
                       src={thumbUrl}
                       alt={job.position}
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== MOBILE_HERO_FALLBACK_IMAGE) {
+                          e.currentTarget.src = MOBILE_HERO_FALLBACK_IMAGE;
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                   )}

@@ -646,6 +646,10 @@ function JobDetailView({
               <img
                 src={job.poster_url}
                 alt={`${job.company_name} - ${job.position}`}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
                 className="w-full h-auto block rounded-xl transition-transform duration-200 hover:opacity-95"
               />
             </div>
@@ -859,6 +863,10 @@ function JobDetailView({
                 <img
                   src={job.poster_url}
                   alt={job.position}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
                   className="max-h-[80vh] w-auto object-contain rounded-lg shadow-lg"
                 />
               </div>

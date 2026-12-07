@@ -41,7 +41,7 @@ export default function EventsPage() {
         const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
         setEvents(list);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, []);
 
@@ -108,7 +108,15 @@ export default function EventsPage() {
 
         <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
           {e.banner ? (
-            <img src={e.banner} alt={e.name} className="w-full h-48 object-cover" />
+            <img
+              src={e.banner}
+              alt={e.name}
+              referrerPolicy="no-referrer"
+              onError={(ev) => {
+                ev.currentTarget.style.display = 'none';
+              }}
+              className="w-full h-48 object-cover"
+            />
           ) : (
             <div className="w-full h-32 bg-gradient-to-r from-orange-500 to-amber-500 flex items-center justify-center">
               <CalendarDaysIcon className="w-12 h-12 text-white/60" />
@@ -183,7 +191,16 @@ export default function EventsPage() {
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {e.gallery.map((url: string, i: number) => (
-                  <img key={i} src={url} alt={`Event photo ${i + 1}`} className="w-full h-28 object-cover rounded-lg" />
+                  <img
+                    key={i}
+                    src={url}
+                    alt={`Event photo ${i + 1}`}
+                    referrerPolicy="no-referrer"
+                    onError={(ev) => {
+                      ev.currentTarget.style.display = 'none';
+                    }}
+                    className="w-full h-28 object-cover rounded-lg"
+                  />
                 ))}
               </div>
             </div>
@@ -209,11 +226,10 @@ export default function EventsPage() {
               <button
                 key={option}
                 onClick={() => setFilter(option)}
-                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 shrink-0 ${
-                  filter === option
+                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors flex items-center gap-1.5 shrink-0 ${filter === option
                     ? 'bg-orange-500 text-white shadow-sm'
                     : 'text-gray-500 hover:bg-gray-100'
-                }`}
+                  }`}
               >
                 <span>{option === 'all' ? 'All' : option.charAt(0).toUpperCase() + option.slice(1)}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${filter === option ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-500 font-semibold'}`}>
@@ -260,8 +276,8 @@ export default function EventsPage() {
             {filter === 'upcoming'
               ? 'There are currently no upcoming events scheduled.'
               : filter === 'past'
-              ? 'There are no past events recorded.'
-              : 'No events have been posted yet.'}
+                ? 'There are no past events recorded.'
+                : 'No events have been posted yet.'}
           </p>
           {events.length > 0 && filter !== 'all' && (
             <button
@@ -280,7 +296,15 @@ export default function EventsPage() {
             return (
               <div key={event.id} className="bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-sm transition-shadow">
                 {event.banner ? (
-                  <img src={event.banner} alt={event.name} className="w-full h-32 sm:h-40 object-cover" />
+                  <img
+                    src={event.banner}
+                    alt={event.name}
+                    referrerPolicy="no-referrer"
+                    onError={(ev) => {
+                      ev.currentTarget.style.display = 'none';
+                    }}
+                    className="w-full h-32 sm:h-40 object-cover"
+                  />
                 ) : null}
                 <div className="px-4 py-3">
                   <div className="flex items-start gap-3">

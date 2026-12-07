@@ -10,7 +10,7 @@ const MEMORY_CACHE = new Map<string, CacheEntry<any>>();
 const INFLIGHT_MAP = new Map<string, Promise<any>>();
 const LISTENERS = new Map<string, Set<() => void>>();
 
-const STORAGE_PREFIX = 'ctu_cache_v1:';
+const STORAGE_PREFIX = 'ctu_cache_v2:';
 const DEFAULT_MAX_AGE_MS = 1000 * 60 * 15; // 15 minutes max stale window
 const DEFAULT_STALE_TIME_MS = 1000 * 30; // 30 seconds before background revalidation
 const MAX_STORAGE_BYTES = 200_000; // Skip persisting oversized payloads (>200KB) to sessionStorage

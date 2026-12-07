@@ -36,6 +36,97 @@ export interface PesoJobPosting {
   fb_url: string;
 }
 
+// Permanent, reliable fallback imagery for PESO - City of Naga, Cebu posts
+// (Facebook CDN scontent.*.fbcdn.net URLs carry short-lived `oe` signatures that expire with HTTP 403)
+export const PESO_FALLBACK_IMAGES = {
+  jobFair: [
+    'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200&q=85',
+    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
+    'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&q=85',
+    'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=1200&q=85',
+  ],
+  jobFairComingSoon: [
+    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
+  ],
+  minebeaMitsumi: [
+    '/image/minebeamitsumi-peso-naga-2.jpg',
+    'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1200&q=85',
+  ],
+  smawTraining: [
+    'https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?w=1200&q=85',
+  ],
+  ipi: [
+    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&q=85',
+    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85',
+  ],
+  oasiaGlobal: [
+    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85',
+  ],
+  default: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
+} as const;
+
+/**
+ * Checks whether a URL points to Facebook's signed CDN (fbcdn.net / fbsbx.com).
+ */
+export function isFacebookCdnUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url);
+    return /(?:^|\.)fbcdn\.net$|(?:^|\.)fbsbx\.com$/i.test(parsed.hostname);
+  } catch {
+    return /fbcdn\.net|fbsbx\.com/i.test(url);
+  }
+}
+
+/**
+ * Detects Facebook CDN URLs whose signed `oe` (hex Unix expiration) has passed
+ * or whose `oh` signature hash is missing/truncated (which Facebook rejects with HTTP 403).
+ */
+export function isExpiredOrInvalidFbCdnUrl(url?: string | null): boolean {
+  if (!isFacebookCdnUrl(url)) return false;
+  try {
+    const parsed = new URL(url!);
+    const oe = parsed.searchParams.get('oe');
+    const oh = parsed.searchParams.get('oh');
+
+    // Truncated or missing signature hash always 403s on Facebook CDN
+    if (!oh || oh.length < 24) return true;
+
+    // Missing or expired hex Unix timestamp (`oe`) always 403s on Facebook CDN
+    if (!oe || !/^[0-9a-f]+$/i.test(oe)) return true;
+    const expiryMs = parseInt(oe, 16) * 1000;
+    if (!Number.isFinite(expiryMs) || expiryMs <= Date.now() + 60 * 1000) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Sanitizes a single image URL, replacing expired/invalid Facebook CDN URLs with a safe fallback.
+ */
+export function sanitizePesoImageUrl(url?: string | null, fallback: string | null = null): string | null {
+  if (!url || typeof url !== 'string') return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (isExpiredOrInvalidFbCdnUrl(trimmed)) return fallback;
+  return trimmed;
+}
+
+/**
+ * Sanitizes an array of image URLs, filtering out expired/invalid Facebook CDN URLs
+ * and falling back to reliable imagery if none remain.
+ */
+export function sanitizePesoImageList(urls?: string[] | null, fallbackUrls: readonly string[] = []): string[] {
+  const valid = (Array.isArray(urls) ? urls : [])
+    .filter((u): u is string => typeof u === 'string' && u.trim().length > 0)
+    .filter((u) => !isExpiredOrInvalidFbCdnUrl(u));
+  if (valid.length > 0) return Array.from(new Set(valid));
+  return Array.from(fallbackUrls);
+}
+
 // Curated Baseline Posts from PESO - City of Naga, Cebu Facebook Timeline
 export const BASELINE_PESO_POSTS: PesoJobPosting[] = [
   {
@@ -85,14 +176,8 @@ See you at the job fair, Nagahanons!`,
     vacancies_count: 1000,
     application_url: PESO_FB_PAGE_URL,
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923911128_1118169227707880_6692897517334989093_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=NSSUAb3lexIQ7kNvwF-SgcN&_nc_oc=AdrM8jx7TCanNB98DjPlVN_3I5EHfvMBXUuRRqUN6-eEef_8MQxIFs_KgkcpXg5D8PSPRa2NRmzeraq3XHDDhLXw&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSykAbrwIrhKWIPk7M9FJu0Tz0a09IS5AIKNX_OjLTxWQ&oe=6B0CD947',
-    gallery_images: [
-      'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923911128_1118169227707880_6692897517334989093_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=NSSUAb3lexIQ7kNvwF-SgcN&_nc_oc=AdrM8jx7TCanNB98DjPlVN_3I5EHfvMBXUuRRqUN6-eEef_8MQxIFs_KgkcpXg5D8PSPRa2NRmzeraq3XHDDhLXw&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSykAbrwIrhKWIPk7M9FJu0Tz0a09IS5AIKNX_OjLTxWQ&oe=6B0CD947',
-      'https://scontent.fceb1-3.fna.fbcdn.net/v/t39.30808-6/925373954_1118169224374547_802658889830779117_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwGSsan-&_nc_oc=Adr5G0ImkhUBgia_zG5kAI0TDMdJVRSWmqFBhFf4bndr96gPH6WXho4TX2wJyoyGCg01IWA1njDSCMWg-sMhoAXw&_nc_zt=23&_nc_ht=scontent.fceb1-3.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQcSBLyymv_86DMs5qtRNzRJAjCKaGmdnCWcDMqBrtDsg&oe=6B0BC122',
-      'https://scontent.fceb1-5.fna.fbcdn.net/v/t39.30808-6/928472117_1118169207707882_613547556650700031_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=7W4vQ6J4XTIQ7kNvwG5494y&_nc_oc=Adpj0w0t1-t12nL4r5u23V8k1v4&_nc_zt=23&_nc_ht=scontent.fceb1-5.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQTL8N8L3F-rBq-U5Xk&oe=6B0CE120',
-      'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923780437_1118169297707873_7041296306908408836_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=kQf-wU5hG88Q7kNvwFlm1L7&_nc_oc=Adr93bN2x5L&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSqK98Yw7Z&oe=6B0CE3A9',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.jobFair[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.jobFair],
     contact_phone: null,
     contact_email: null,
     company_website: PESO_FB_PAGE_URL,
@@ -137,11 +222,8 @@ Stay tuned for the complete details, Nagahanons!`,
     vacancies_count: 1000,
     application_url: PESO_FB_PAGE_URL,
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/924087287_1116813584510111_3991031352338831839_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=y4o5rG6yW7IQ7kNvwE5H-u4&_nc_oc=Adrcw8L-d3w7Q7nL8L9jQoU6p0o&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQQ-a728L1hL53Jg&oe=6B0C68E2',
-    gallery_images: [
-      'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/924087287_1116813584510111_3991031352338831839_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=y4o5rG6yW7IQ7kNvwE5H-u4&_nc_oc=Adrcw8L-d3w7Q7nL8L9jQoU6p0o&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQQ-a728L1hL53Jg&oe=6B0C68E2',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.jobFairComingSoon[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.jobFairComingSoon],
     contact_phone: null,
     contact_email: null,
     company_website: PESO_FB_PAGE_URL,
@@ -203,12 +285,8 @@ Just bring your resume, wear smart casual attire, and seize the chance to get hi
     vacancies_count: 150,
     application_url: PESO_FB_PAGE_URL,
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb2-1.fna.fbcdn.net/v/t39.30808-6/890413888_1098406179684185_6024447272361947969_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwHfYjDM&_nc_oc=Adq_kcEcNm4eR9Mz-ZMzi2QdROioSVIMGziJYok6CD6fK46uezPVhBfjAHCB7eJf0sg&_nc_zt=23&_nc_ht=scontent.fceb2-1.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQQRY2WWR35qITrkTFwCAgLg6CY8sn369FZnTBQf1V_BRQ&oe=6B0C31A2',
-    gallery_images: [
-      'https://scontent.fceb2-1.fna.fbcdn.net/v/t39.30808-6/890413888_1098406179684185_6024447272361947969_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwHfYjDM&_nc_oc=Adq_kcEcNm4eR9Mz-ZMzi2QdROioSVIMGziJYok6CD6fK46uezPVhBfjAHCB7eJf0sg&_nc_zt=23&_nc_ht=scontent.fceb2-1.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQQRY2WWR35qITrkTFwCAgLg6CY8sn369FZnTBQf1V_BRQ&oe=6B0C31A2',
-      '/image/minebeamitsumi-peso-naga-2.jpg',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.minebeaMitsumi[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.minebeaMitsumi],
     contact_phone: null,
     contact_email: null,
     company_website: PESO_FB_PAGE_URL,
@@ -265,11 +343,8 @@ Deadline of application: Thursday, November 19, 2026. Limited to first 20 qualif
     vacancies_count: 20,
     application_url: PESO_FB_PAGE_URL,
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb6-4.fna.fbcdn.net/v/t39.30808-6/905316709_1561068692731606_5095960632430174830_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=oAvitaphmDEQ7kNvwGKWZKx&_nc_oc=Adr4Zg_zQOUlOa_YbI38ssYlxFFnl_bBxlSZaND04wz4oVK9UFUX8VQbTblEddVNBLU&_nc_zt=23&_nc_ht=scontent.fceb6-4.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQSgUhAlr36l49l2Q-1Tpf4wyvFCbj7o7xAuH3l6iWvABg&oe=6B0C56BF',
-    gallery_images: [
-      'https://scontent.fceb6-4.fna.fbcdn.net/v/t39.30808-6/905316709_1561068692731606_5095960632430174830_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=oAvitaphmDEQ7kNvwGKWZKx&_nc_oc=Adr4Zg_zQOUlOa_YbI38ssYlxFFnl_bBxlSZaND04wz4oVK9UFUX8VQbTblEddVNBLU&_nc_zt=23&_nc_ht=scontent.fceb6-4.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQSgUhAlr36l49l2Q-1Tpf4wyvFCbj7o7xAuH3l6iWvABg&oe=6B0C56BF',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.smawTraining[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.smawTraining],
     contact_phone: null,
     contact_email: null,
     company_website: PESO_FB_PAGE_URL,
@@ -316,12 +391,8 @@ Be part of something bigger. Build your future with IPI! Apply now, Nagahanons!`
     vacancies_count: 15,
     application_url: 'mailto:hrdrecruit@ipi.ph',
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb6-6.fna.fbcdn.net/v/t39.30808-6/905934058_1110806495110820_7932611558357572107_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=0kN24_CYDb0Q7kNvwFnhssS&_nc_oc=AdoTHHSGnzSOC5EMS2ZWyWS4T8mSDAYSs0ARVd8EWN-9Lx5HIPaRvBsuoskGEFCyfuo&_nc_zt=23&_nc_ht=scontent.fceb6-6.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQTviGaE2Uyk9G74T1BwBuvQX4R0PvQmi69IaQcqWwFxcw&oe=6B0C4566',
-    gallery_images: [
-      'https://scontent.fceb6-6.fna.fbcdn.net/v/t39.30808-6/905934058_1110806495110820_7932611558357572107_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=0kN24_CYDb0Q7kNvwFnhssS&_nc_oc=AdoTHHSGnzSOC5EMS2ZWyWS4T8mSDAYSs0ARVd8EWN-9Lx5HIPaRvBsuoskGEFCyfuo&_nc_zt=23&_nc_ht=scontent.fceb6-6.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQTviGaE2Uyk9G74T1BwBuvQX4R0PvQmi69IaQcqWwFxcw&oe=6B0C4566',
-      'https://scontent.fceb6-5.fna.fbcdn.net/v/t39.30808-6/904862774_1110806478444155_5575616319758607446_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=SvQLdFwdFEgQ7kNvwFoH_rJ&_nc_oc=Adr8ggq_vXOdJ9o3BpkWh0LGdrDRl-SkqqBmD3Z1M4JFVnW4dxaa3-qOMaE2YmsqkO0&_nc_zt=23&_nc_ht=scontent.fceb6-5.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQQnwByvXZI32A6Rgm3-MQKBt49KfNtgtZq6eK7ClHbr9A&oe=6B0C5715',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.ipi[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.ipi],
     contact_phone: null,
     contact_email: 'hrdrecruit@ipi.ph',
     company_website: 'https://ipi.ph',
@@ -372,11 +443,8 @@ For more details, visit PESO City of Naga or attend the recruitment activity!`,
     vacancies_count: 50,
     application_url: PESO_FB_PAGE_URL,
     fb_url: PESO_FB_PAGE_URL,
-    poster_url:
-      'https://scontent.fceb6-1.fna.fbcdn.net/v/t39.30808-6/904471648_1106066128918190_1986108672642160060_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=aCj8e22rgLMQ7kNvwFlAPVR&_nc_oc=AdpQ8IdHR6ZI2jQ33sDXnsUlmqvfMWhiGW7gS6NJ1UDPgFv_vfWOTn-g2pMcZ7Q7wVw&_nc_zt=23&_nc_ht=scontent.fceb6-1.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQQqQs3P5V8DL9XaHSVCzWHrTD8G1mcXNojkcn3GG6am5g&oe=6B0C4DBE',
-    gallery_images: [
-      'https://scontent.fceb6-1.fna.fbcdn.net/v/t39.30808-6/904471648_1106066128918190_1986108672642160060_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=aCj8e22rgLMQ7kNvwFlAPVR&_nc_oc=AdpQ8IdHR6ZI2jQ33sDXnsUlmqvfMWhiGW7gS6NJ1UDPgFv_vfWOTn-g2pMcZ7Q7wVw&_nc_zt=23&_nc_ht=scontent.fceb6-1.fna&edm=ADwHzz8EAAAA&_nc_gid=ayIjlpFWy_dl7IlstE9Mhw&oh=00_AQQqQs3P5V8DL9XaHSVCzWHrTD8G1mcXNojkcn3GG6am5g&oe=6B0C4DBE',
-    ],
+    poster_url: PESO_FALLBACK_IMAGES.oasiaGlobal[0],
+    gallery_images: [...PESO_FALLBACK_IMAGES.oasiaGlobal],
     contact_phone: null,
     contact_email: null,
     company_website: PESO_FB_PAGE_URL,
@@ -408,19 +476,17 @@ export function normalizeFbUnicodeText(input: string): string {
 }
 
 export function extractPostGalleryImages(post: any): string[] {
+  let raw: string[] = [];
   if (Array.isArray(post?.albumPhotoURLs) && post.albumPhotoURLs.length > 0) {
-    return post.albumPhotoURLs.filter(Boolean);
+    raw = post.albumPhotoURLs.filter(Boolean);
+  } else if (post?.photoURL) {
+    raw = [post.photoURL];
+  } else if (Array.isArray(post?.attachedStory?.albumPhotoURLs) && post.attachedStory.albumPhotoURLs.length > 0) {
+    raw = post.attachedStory.albumPhotoURLs.filter(Boolean);
+  } else if (post?.attachedStory?.photoURL) {
+    raw = [post.attachedStory.photoURL];
   }
-  if (post?.photoURL) {
-    return [post.photoURL];
-  }
-  if (Array.isArray(post?.attachedStory?.albumPhotoURLs) && post.attachedStory.albumPhotoURLs.length > 0) {
-    return post.attachedStory.albumPhotoURLs.filter(Boolean);
-  }
-  if (post?.attachedStory?.photoURL) {
-    return [post.attachedStory.photoURL];
-  }
-  return [];
+  return raw.filter((u) => typeof u === 'string' && u.trim().length > 0 && !isExpiredOrInvalidFbCdnUrl(u));
 }
 
 export function buildDynamicPesoJobFromPost(post: any, idx: number): PesoJobPosting | null {
@@ -472,13 +538,17 @@ export function buildDynamicPesoJobFromPost(post: any, idx: number): PesoJobPost
 
   // 2. MinebeaMitsumi On-Site Hiring (with accurate flyer)
   if (/MinebeaMitsumi/i.test(combined)) {
-    const firstImg = images[0] || BASELINE_PESO_POSTS[2].poster_url;
-    const exactGallery = images.length >= 2 ? images : [firstImg, '/image/minebeamitsumi-peso-naga-2.jpg'];
+    const exactGallery =
+      images.length >= 2
+        ? images
+        : images.length === 1
+          ? Array.from(new Set([images[0], '/image/minebeamitsumi-peso-naga-2.jpg']))
+          : [...BASELINE_PESO_POSTS[2].gallery_images];
     return {
       ...BASELINE_PESO_POSTS[2],
       id: postId,
       created_at: createdIso,
-      poster_url: firstImg,
+      poster_url: exactGallery[0],
       gallery_images: exactGallery,
     };
   }
@@ -611,6 +681,73 @@ export function deduplicateJobs(jobs: PesoJobPosting[]): PesoJobPosting[] {
 
 let cachedAllPesoJobs: PesoJobPosting[] | null = null;
 let lastAllFetchTime = 0;
+const PESO_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Verifies live Facebook CDN image URLs with a quick HEAD probe so any URL
+ * rejected by Facebook (e.g. HTTP 403) is replaced server-side before reaching clients.
+ */
+async function probeFbImageReachable(url: string): Promise<boolean> {
+  if (!isFacebookCdnUrl(url)) return true;
+  if (isExpiredOrInvalidFbCdnUrl(url)) return false;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'error',
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function sanitizeLivePostImages(posts: PesoJobPosting[]): Promise<PesoJobPosting[]> {
+  const uniqueFbUrls = new Set<string>();
+  posts.forEach((p) => {
+    if (isFacebookCdnUrl(p.poster_url)) uniqueFbUrls.add(p.poster_url);
+    (p.gallery_images || []).forEach((u) => {
+      if (isFacebookCdnUrl(u)) uniqueFbUrls.add(u);
+    });
+  });
+
+  if (uniqueFbUrls.size === 0) return posts;
+
+  const reachabilityEntries = await Promise.all(
+    Array.from(uniqueFbUrls).map(async (url) => [url, await probeFbImageReachable(url)] as const)
+  );
+  const reachableMap = new Map<string, boolean>(reachabilityEntries);
+
+  const baselineById = new Map(BASELINE_PESO_POSTS.map((b) => [b.id, b]));
+
+  return posts.map((post) => {
+    const baseline = baselineById.get(post.id);
+    const fallbackGallery = baseline ? baseline.gallery_images : [PESO_FALLBACK_IMAGES.default];
+
+    const validGallery = (post.gallery_images || []).filter(
+      (u) => !isFacebookCdnUrl(u) || reachableMap.get(u) === true
+    );
+    const finalGallery = validGallery.length > 0 ? validGallery : [...fallbackGallery];
+
+    const posterOk = post.poster_url && (!isFacebookCdnUrl(post.poster_url) || reachableMap.get(post.poster_url) === true);
+    const finalPoster = posterOk ? post.poster_url : finalGallery[0];
+
+    return {
+      ...post,
+      poster_url: finalPoster,
+      gallery_images: finalGallery,
+    };
+  });
+}
 
 /**
  * Returns ALL posts fetched from the PESO - City of Naga, Cebu Facebook page.
@@ -619,7 +756,7 @@ let lastAllFetchTime = 0;
  */
 export async function getAllPesoFacebookJobs(): Promise<PesoJobPosting[]> {
   const now = Date.now();
-  if (cachedAllPesoJobs && now - lastAllFetchTime < 10 * 1000) {
+  if (cachedAllPesoJobs && now - lastAllFetchTime < PESO_CACHE_TTL_MS) {
     return cachedAllPesoJobs;
   }
 
@@ -648,9 +785,10 @@ export async function getAllPesoFacebookJobs(): Promise<PesoJobPosting[]> {
           const combined = deduplicateJobs([...mapped, ...BASELINE_PESO_POSTS]);
           combined.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-          cachedAllPesoJobs = combined;
+          const verified = await sanitizeLivePostImages(combined);
+          cachedAllPesoJobs = verified;
           lastAllFetchTime = now;
-          return combined;
+          return verified;
         }
       }
     }
@@ -661,6 +799,8 @@ export async function getAllPesoFacebookJobs(): Promise<PesoJobPosting[]> {
   const fallback = deduplicateJobs(BASELINE_PESO_POSTS).sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
+  cachedAllPesoJobs = fallback;
+  lastAllFetchTime = now;
   return fallback;
 }
 

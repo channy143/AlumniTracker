@@ -78,13 +78,12 @@ function InfoCard({ post, onViewDetails }: { post: FeedPost; onViewDetails: () =
             onClick={() => {
               if (authorProfileTarget) navigate(`/directory/${authorProfileTarget}`);
             }}
-            className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 ${
-              post.author === 'CTU-Naga Alumni Office'
+            className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white shrink-0 ${post.author === 'CTU-Naga Alumni Office'
                 ? 'bg-blue-800'
                 : post.author === 'Career Services'
                   ? 'bg-orange-500'
                   : 'bg-gray-500'
-            } ${authorProfileTarget ? 'cursor-pointer hover:opacity-85' : ''}`}
+              } ${authorProfileTarget ? 'cursor-pointer hover:opacity-85' : ''}`}
           >
             {post.author_avatar || post.author.charAt(0).toUpperCase()}
           </div>
@@ -124,7 +123,15 @@ function InfoCard({ post, onViewDetails }: { post: FeedPost; onViewDetails: () =
         </p>
 
         {post.image_url && (
-          <img src={post.image_url} alt="" className="w-full h-auto rounded-lg mb-2 max-h-80 md:max-h-none object-cover md:object-contain" />
+          <img
+            src={post.image_url}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="w-full h-auto rounded-lg mb-2 max-h-80 md:max-h-none object-cover md:object-contain"
+          />
         )}
 
         <div className="flex items-center gap-2 mt-2">
@@ -324,7 +331,7 @@ function PostDetailView({
       if (channel && isSupabaseConfigured) {
         try {
           supabase.removeChannel(channel);
-        } catch {}
+        } catch { }
       }
     };
   }, [post.id]);
@@ -542,13 +549,13 @@ function PostDetailView({
               replies: c.replies.map((r: any) =>
                 r.id === commentId
                   ? {
-                      ...r,
-                      liked: res.liked,
-                      user_reaction: res.user_reaction,
-                      like_count: res.like_count,
-                      reactions_summary: res.reactions_summary || r.reactions_summary,
-                      top_reactions: res.top_reactions || (res.user_reaction ? [res.user_reaction] : []),
-                    }
+                    ...r,
+                    liked: res.liked,
+                    user_reaction: res.user_reaction,
+                    like_count: res.like_count,
+                    reactions_summary: res.reactions_summary || r.reactions_summary,
+                    top_reactions: res.top_reactions || (res.user_reaction ? [res.user_reaction] : []),
+                  }
                   : r
               ),
             };
@@ -632,688 +639,679 @@ function PostDetailView({
           <div className="p-3.5 sm:p-5">
             {/* Post Author Info */}
             <div className="flex items-center gap-2.5 text-xs text-gray-500 mb-1">
-          <div
-            onClick={(e) => openAlumniProfile(e, postAuthorProfileTarget)}
-            className={`w-9 h-9 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden shadow-xs ${
-              postAuthorProfileTarget ? 'cursor-pointer hover:opacity-90' : ''
-            }`}
-          >
-            {post.author_avatar && (post.author_avatar.startsWith('http') || post.author_avatar.startsWith('/')) ? (
-              <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
-            ) : (
-              post.author_avatar || post.author?.charAt(0)?.toUpperCase() || 'A'
-            )}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {postAuthorProfileTarget ? (
-                <button
-                  type="button"
-                  onClick={(e) => openAlumniProfile(e, postAuthorProfileTarget)}
-                  className="font-bold text-gray-900 hover:text-orange-600 hover:underline text-sm cursor-pointer text-left"
-                >
-                  {post.author}
-                </button>
-              ) : (
-                <span className="font-bold text-gray-900 text-sm">{post.author}</span>
-              )}
-              {post.tagged_friends && post.tagged_friends.length > 0 && (
-                <span className="text-xs text-gray-600 font-normal">
-                  with{' '}
-                  {post.tagged_friends.map((f, idx) => (
-                    <span key={f.id || idx}>
-                      {idx > 0 && ', '}
-                      <button
-                        type="button"
-                        onClick={(e) => openAlumniProfile(e, f.id)}
-                        className="font-medium text-gray-800 hover:text-orange-600 hover:underline cursor-pointer"
-                      >
-                        {f.name}
-                      </button>
-                    </span>
-                  ))}
-                </span>
-              )}
-              {post.tag && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${post.tag_color || 'bg-orange-50 text-orange-700'}`}>
-                  {post.tag}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-gray-400">{formatDate(post.created_at)}</p>
-          </div>
-        </div>
-
-        {/* Post Title */}
-        {post.title && (
-          <h3 className="text-base font-bold text-gray-900 mb-2 leading-snug">{post.title}</h3>
-        )}
-
-        {/* Post Content */}
-        <p className="text-sm text-gray-800 leading-relaxed mb-3 whitespace-pre-line">
-          <MentionText
-            text={decodeUnicode(post.content)}
-            mentionedProfiles={[
-              ...(post.mentioned_profiles || []),
-              ...(post.tagged_friends || []),
-            ]}
-          />
-        </p>
-
-        {/* Post Photo Gallery (Supports 1, 2, 3, 4, 5+ pictures) */}
-        {postPhotos.length > 0 && (
-          <div className="mb-3 rounded-xl overflow-hidden">
-            <PostPhotoGallery
-              images={postPhotos}
-              onImageClick={(idx) => {
-                setDetailLightboxIndex(idx);
-                setShowDetailImageLightbox(true);
-              }}
-            />
-          </div>
-        )}
-
-        {/* Linked Survey */}
-        {(post as any).linked_survey && (
-          <div className="px-3.5 py-2.5 bg-orange-50/70 border border-orange-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-            <span className="text-xs text-orange-900 font-medium">
-              Survey: {(post as any).linked_survey.title}
-            </span>
-            <button
-              onClick={() => window.location.href = `/surveys/${(post as any).linked_survey.id}`}
-              className="text-xs bg-orange-500 hover:bg-orange-600 text-white font-semibold px-3 py-1.5 rounded-lg transition-colors self-start sm:self-auto"
-            >
-              Complete Survey &rarr;
-            </button>
-          </div>
-        )}
-
-        {/* Endorsement & Discussion bar */}
-        <div className="pt-2.5 pb-2 border-t border-gray-100 flex items-center justify-between relative">
-          <div className="flex items-center gap-4 text-gray-500">
-            <div
-              className="relative"
-              onMouseEnter={() => {
-                if (pickerTimeoutRef.current) clearTimeout(pickerTimeoutRef.current);
-                setShowReactionPicker(true);
-              }}
-              onMouseLeave={() => {
-                pickerTimeoutRef.current = setTimeout(() => setShowReactionPicker(false), 300);
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => handleReact(userReaction || '👍')}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer select-none text-xs font-semibold active:scale-95 ${
-                  liked && currentReactionObj
-                    ? currentReactionObj.activeBg
-                    : 'hover:bg-gray-100 text-gray-600'
-                }`}
-                title={liked ? `Reacted ${userReaction}` : 'Endorse / React'}
-              >
-                <span className="text-sm">{userReaction || '👍'}</span>
-                <span>{userReaction ? currentReactionObj?.label || 'Endorsed' : 'Endorse'}</span>
-                {likeCount > 0 && <span className="opacity-75 font-medium">({likeCount})</span>}
-              </button>
-
-              {/* Floating Real Emojis Reaction Picker on Hover */}
-              {showReactionPicker && (
-                <div
-                  className="absolute -top-12 left-0 z-40 bg-white border border-gray-200/90 rounded-full px-2 py-1 shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in-90 duration-150"
-                  onMouseEnter={() => {
-                    if (pickerTimeoutRef.current) clearTimeout(pickerTimeoutRef.current);
-                  }}
-                >
-                  {REAL_REACTIONS.map((r) => (
-                    <button
-                      key={r.emoji}
-                      type="button"
-                      onClick={() => handleReact(r.emoji)}
-                      className="text-xl p-1.5 rounded-full hover:scale-125 transition-transform duration-150 cursor-pointer active:scale-110"
-                      title={r.label}
-                    >
-                      {r.emoji}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-1.5 px-2 py-1 text-gray-600 text-xs font-medium">
-              <ChatBubbleOvalLeftIcon className="w-4 h-4 text-gray-400" />
-              <span>{totalCommentCount} Comments</span>
-            </div>
-          </div>
-
-          {likeCount > 0 && (
-            <button
-              type="button"
-              onClick={handleOpenReactionsModal}
-              className="flex items-center gap-1.5 cursor-pointer hover:underline text-xs text-gray-600"
-              title="View who reacted"
-            >
-              <div className="flex items-center -space-x-1 select-none">
-                {(topReactions.length > 0 ? topReactions : ['👍']).map((emoji: string, idx: number) => (
-                  <span
-                    key={idx}
-                    className="w-5 h-5 rounded-full bg-white ring-1 ring-gray-200 flex items-center justify-center text-xs shadow-2xs"
-                  >
-                    {emoji}
-                  </span>
-                ))}
-              </div>
-              <span className="font-medium">{likeCount}</span>
-            </button>
-          )}
-        </div>
-
-        {/* People who reacted sub-modal inside Post Detail */}
-        {showReactionsModal && (
-          <div
-            className="fixed inset-0 z-[10010] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
-            onClick={() => setShowReactionsModal(false)}
-          >
-            <div
-              className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-gray-100 max-h-[80vh] flex flex-col"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-                <h4 className="text-sm font-bold text-gray-900">People who reacted</h4>
-                <button
-                  type="button"
-                  onClick={() => setShowReactionsModal(false)}
-                  className="p-1 text-gray-400 hover:text-gray-600 rounded-full cursor-pointer"
-                >
-                  <XMarkIcon className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="flex items-center gap-1 px-3 py-2 border-b border-gray-100 overflow-x-auto text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSelectedReactionTab('all')}
-                  className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer ${
-                    selectedReactionTab === 'all' ? 'bg-orange-500 text-white' : 'text-gray-600 hover:bg-gray-100'
+              <div
+                onClick={(e) => openAlumniProfile(e, postAuthorProfileTarget)}
+                className={`w-9 h-9 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden shadow-xs ${postAuthorProfileTarget ? 'cursor-pointer hover:opacity-90' : ''
                   }`}
-                >
-                  All ({reactionsList.length})
-                </button>
-                {Array.from(new Set(reactionsList.map((r) => r.reaction_type))).map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => setSelectedReactionTab(emoji)}
-                    className={`px-2.5 py-1 rounded-full font-semibold flex items-center gap-1 cursor-pointer ${
-                      selectedReactionTab === emoji ? 'bg-orange-500 text-white' : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    <span>{emoji}</span>
-                    <span>{reactionsList.filter((r) => r.reaction_type === emoji).length}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="p-3 space-y-2 max-h-60 overflow-y-auto">
-                {loadingReactions ? (
-                  <p className="text-xs text-gray-400 text-center py-6">Loading reactions...</p>
-                ) : reactionsList.length === 0 ? (
-                  <p className="text-xs text-gray-400 text-center py-6">No reactions yet.</p>
+              >
+                {post.author_avatar && (post.author_avatar.startsWith('http') || post.author_avatar.startsWith('/')) ? (
+                  <img src={post.author_avatar} alt="" className="w-full h-full object-cover" />
                 ) : (
-                  reactionsList
-                    .filter((r) => selectedReactionTab === 'all' || r.reaction_type === selectedReactionTab)
-                    .map((item) => {
-                      const targetPid = item.profile_id || item.user_id || null;
-                      return (
-                        <div
-                          key={item.id}
-                          onClick={(e) => {
-                            if (!targetPid) return;
-                            setShowReactionsModal(false);
-                            openAlumniProfile(e, targetPid);
-                          }}
-                          className={`flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-50 ${
-                            targetPid ? 'cursor-pointer' : ''
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="relative">
-                              <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
-                                {item.avatar ? (
-                                  <img src={item.avatar} alt="" className="w-full h-full object-cover" />
-                                ) : (
-                                  (item.name || 'A').charAt(0)
-                                )}
-                              </div>
-                              <span className="absolute -bottom-1 -right-1 text-xs">{item.reaction_type}</span>
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-gray-900 hover:text-orange-600 truncate">
-                                {item.name}
-                              </p>
-                              {item.headline && <p className="text-[10px] text-gray-400 truncate">{item.headline}</p>}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })
+                  post.author_avatar || post.author?.charAt(0)?.toUpperCase() || 'A'
                 )}
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Comments section */}
-      <div className="p-4 bg-gray-50/70 border-t border-gray-100">
-        <h4 className="text-xs font-bold text-gray-800 mb-3">
-          Discussion & Comments ({totalCommentCount})
-        </h4>
-
-        {/* Add comment input */}
-        <form onSubmit={handleAddComment} className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
-            {currentProfile?.avatar_url ? (
-              <img src={currentProfile.avatar_url} alt="" className="w-full h-full object-cover" />
-            ) : (
-              userInitial
-            )}
-          </div>
-          <div className="flex-1 min-w-0 bg-white border border-gray-200 rounded-full px-4 py-2 focus-within:ring-1 focus-within:ring-orange-500 focus-within:border-orange-500 transition-all shadow-2xs">
-            <MentionInput
-              as="input"
-              value={commentText}
-              onChange={setCommentText}
-              onMentionSelect={(candidate: MentionCandidate) => {
-                setCommentMentions((prev) =>
-                  prev.some((m) => m.id === candidate.id)
-                    ? prev
-                    : [...prev, { id: candidate.id, name: candidate.name }]
-                );
-              }}
-              dropdownPosition="top"
-              placeholder="Write a comment or response... (type @ to mention)"
-              className="w-full bg-transparent text-xs text-gray-800 placeholder-gray-400 outline-none"
-              autoFocus
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={!commentText.trim() || submittingComment}
-            className="px-4 py-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-full text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
-          >
-            Submit
-          </button>
-        </form>
-
-        {/* Comments list */}
-        {loadingComments ? (
-          <div className="py-2">
-            <SkeletonCommentList count={3} />
-          </div>
-        ) : comments.length === 0 ? (
-          <div className="py-6 text-center text-xs text-gray-400 bg-white rounded-xl border border-gray-100 p-4">
-            No comments yet. Be the first to join the conversation!
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {comments.map((c) => {
-              const isOwnComment = currentUser?.id && c.user_id && currentUser.id === c.user_id;
-              const canDelete = isOwnComment || currentUser?.role === 'admin';
-              return (
-                <div key={c.id} className="space-y-2">
-                  <div className="flex items-start gap-2.5 text-xs group">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {postAuthorProfileTarget ? (
                     <button
                       type="button"
-                      onClick={(e) => openAlumniProfile(e, c.author_profile_id || c.user_id || null)}
-                      className={`w-8 h-8 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center shrink-0 text-xs overflow-hidden shadow-2xs ${
-                        c.author_profile_id || c.user_id ? 'cursor-pointer hover:opacity-85' : ''
-                      }`}
+                      onClick={(e) => openAlumniProfile(e, postAuthorProfileTarget)}
+                      className="font-bold text-gray-900 hover:text-orange-600 hover:underline text-sm cursor-pointer text-left"
                     >
-                      {c.author_avatar && (c.author_avatar.startsWith('http') || c.author_avatar.startsWith('/') || c.author_avatar.startsWith('data:image/')) ? (
-                        <img src={c.author_avatar} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                      ) : (
-                        c.author?.[0]?.toUpperCase() || 'U'
-                      )}
+                      {post.author}
                     </button>
-                    <div className="flex-1 min-w-0">
-                      <div className="relative inline-block max-w-full bg-white p-3 rounded-2xl border border-gray-200/70 shadow-2xs">
-                        <div className="flex items-center justify-between gap-3 mb-0.5">
-                          {c.author_profile_id || c.user_id ? (
-                            <button
-                              type="button"
-                              onClick={(e) =>
-                                openAlumniProfile(e, c.author_profile_id || c.user_id || null)
-                              }
-                              className="font-bold text-gray-900 hover:text-orange-600 hover:underline truncate cursor-pointer text-left"
-                            >
-                              {c.author}
-                            </button>
-                          ) : (
-                            <span className="font-bold text-gray-900 truncate">{c.author}</span>
-                          )}
-                          <span className="text-[10px] text-gray-400 shrink-0">{formatDate(c.created_at)}</span>
-                        </div>
-                        <p className="text-gray-700 leading-relaxed whitespace-pre-line break-words">
-                          <MentionText
-                            text={c.content}
-                            mentionedProfiles={c.mentioned_profiles}
-                          />
-                        </p>
-
-                        {/* Reaction badge */}
-                        {(c.like_count || 0) > 0 && (
-                          <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-gray-200/90 rounded-full px-1.5 py-0.5 text-[10px] shadow-2xs text-gray-700 font-medium">
-                            <span>
-                              {c.top_reactions && c.top_reactions.length > 0
-                                ? c.top_reactions.join('')
-                                : c.user_reaction || '👍'}
-                            </span>
-                            <span className="text-[9px] font-semibold text-gray-600">{c.like_count}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Action Links: Endorse, Reply, Delete */}
-                      <div className="flex items-center gap-3 px-2 pt-1 text-[11px] font-semibold text-gray-500">
-                        <div
-                          className="relative inline-block"
-                          onMouseEnter={() => {
-                            if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
-                            setActiveCommentReactionPickerId(c.id);
-                          }}
-                          onMouseLeave={() => {
-                            commentPickerTimeoutRef.current = setTimeout(() => {
-                              setActiveCommentReactionPickerId((curr) => (curr === c.id ? null : curr));
-                            }, 350);
-                          }}
-                        >
+                  ) : (
+                    <span className="font-bold text-gray-900 text-sm">{post.author}</span>
+                  )}
+                  {post.tagged_friends && post.tagged_friends.length > 0 && (
+                    <span className="text-xs text-gray-600 font-normal">
+                      with{' '}
+                      {post.tagged_friends.map((f, idx) => (
+                        <span key={f.id || idx}>
+                          {idx > 0 && ', '}
                           <button
                             type="button"
-                            onClick={() => handleReactComment(c.id, c.user_reaction || '👍')}
-                            className={`hover:underline cursor-pointer flex items-center gap-1 transition-colors ${
-                              c.liked ? 'text-blue-600 font-bold' : 'text-gray-500 hover:text-gray-700'
-                            }`}
+                            onClick={(e) => openAlumniProfile(e, f.id)}
+                            className="font-medium text-gray-800 hover:text-orange-600 hover:underline cursor-pointer"
                           >
-                            <span>{c.user_reaction || '👍'}</span>
-                            <span>{c.liked ? 'Endorsed' : 'Endorse'}</span>
+                            {f.name}
                           </button>
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {post.tag && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${post.tag_color || 'bg-orange-50 text-orange-700'}`}>
+                      {post.tag}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-gray-400">{formatDate(post.created_at)}</p>
+              </div>
+            </div>
 
-                          {/* Floating Reaction Picker */}
-                          {activeCommentReactionPickerId === c.id && (
-                            <div
-                              className="absolute -top-10 left-0 z-30 bg-white border border-gray-200/90 rounded-full px-2 py-0.5 shadow-xl flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150"
-                              onMouseEnter={() => {
-                                if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
-                              }}
-                            >
-                              {REAL_REACTIONS.map((r) => (
-                                <button
-                                  key={r.emoji}
-                                  type="button"
-                                  onClick={() => {
-                                    handleReactComment(c.id, r.emoji);
-                                    setActiveCommentReactionPickerId(null);
-                                  }}
-                                  className="text-base p-1 rounded-full hover:scale-130 transition-transform duration-150 cursor-pointer active:scale-110"
-                                  title={r.label}
-                                >
-                                  {r.emoji}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+            {/* Post Title */}
+            {post.title && (
+              <h3 className="text-base font-bold text-gray-900 mb-2 leading-snug">{post.title}</h3>
+            )}
 
+            {/* Post Content */}
+            <p className="text-sm text-gray-800 leading-relaxed mb-3 whitespace-pre-line">
+              <MentionText
+                text={decodeUnicode(post.content)}
+                mentionedProfiles={[
+                  ...(post.mentioned_profiles || []),
+                  ...(post.tagged_friends || []),
+                ]}
+              />
+            </p>
+
+            {/* Post Photo Gallery (Supports 1, 2, 3, 4, 5+ pictures) */}
+            {postPhotos.length > 0 && (
+              <div className="mb-3 rounded-xl overflow-hidden">
+                <PostPhotoGallery
+                  images={postPhotos}
+                  onImageClick={(idx) => {
+                    setDetailLightboxIndex(idx);
+                    setShowDetailImageLightbox(true);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Linked Survey */}
+            {(post as any).linked_survey && (
+              <div className="px-3.5 py-2.5 bg-orange-50/70 border border-orange-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                <span className="text-xs text-orange-900 font-medium">
+                  Survey: {(post as any).linked_survey.title}
+                </span>
+                <button
+                  onClick={() => window.location.href = `/surveys/${(post as any).linked_survey.id}`}
+                  className="text-xs bg-orange-500 hover:bg-orange-600 text-white font-semibold px-3 py-1.5 rounded-lg transition-colors self-start sm:self-auto"
+                >
+                  Complete Survey &rarr;
+                </button>
+              </div>
+            )}
+
+            {/* Endorsement & Discussion bar */}
+            <div className="pt-2.5 pb-2 border-t border-gray-100 flex items-center justify-between relative">
+              <div className="flex items-center gap-4 text-gray-500">
+                <div
+                  className="relative"
+                  onMouseEnter={() => {
+                    if (pickerTimeoutRef.current) clearTimeout(pickerTimeoutRef.current);
+                    setShowReactionPicker(true);
+                  }}
+                  onMouseLeave={() => {
+                    pickerTimeoutRef.current = setTimeout(() => setShowReactionPicker(false), 300);
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleReact(userReaction || '👍')}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer select-none text-xs font-semibold active:scale-95 ${liked && currentReactionObj
+                        ? currentReactionObj.activeBg
+                        : 'hover:bg-gray-100 text-gray-600'
+                      }`}
+                    title={liked ? `Reacted ${userReaction}` : 'Endorse / React'}
+                  >
+                    <span className="text-sm">{userReaction || '👍'}</span>
+                    <span>{userReaction ? currentReactionObj?.label || 'Endorsed' : 'Endorse'}</span>
+                    {likeCount > 0 && <span className="opacity-75 font-medium">({likeCount})</span>}
+                  </button>
+
+                  {/* Floating Real Emojis Reaction Picker on Hover */}
+                  {showReactionPicker && (
+                    <div
+                      className="absolute -top-12 left-0 z-40 bg-white border border-gray-200/90 rounded-full px-2 py-1 shadow-2xl flex items-center gap-1 animate-in fade-in zoom-in-90 duration-150"
+                      onMouseEnter={() => {
+                        if (pickerTimeoutRef.current) clearTimeout(pickerTimeoutRef.current);
+                      }}
+                    >
+                      {REAL_REACTIONS.map((r) => (
                         <button
+                          key={r.emoji}
                           type="button"
-                          onClick={() => {
-                            if (replyingToCommentId === c.id && !replyText) {
-                              setReplyingToCommentId(null);
-                              setReplyingToAuthorName(null);
-                            } else {
-                              setReplyingToCommentId(c.id);
-                              setReplyingToAuthorName(c.author);
-                              setReplyText('');
-                            }
-                          }}
-                          className="hover:underline cursor-pointer text-gray-600 hover:text-orange-600 transition-colors"
+                          onClick={() => handleReact(r.emoji)}
+                          className="text-xl p-1.5 rounded-full hover:scale-125 transition-transform duration-150 cursor-pointer active:scale-110"
+                          title={r.label}
                         >
-                          Reply
+                          {r.emoji}
                         </button>
-
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComment(c.id)}
-                            className="text-gray-400 hover:text-red-600 cursor-pointer"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Nested Replies */}
-                  {c.replies && c.replies.length > 0 && (
-                    <div className="ml-5 sm:ml-10 pl-3 border-l-2 border-gray-200 space-y-2.5">
-                      {c.replies.map((reply: any) => {
-                        const isOwnReply = currentUser?.id && reply.user_id && currentUser.id === reply.user_id;
-                        const canDeleteReply = isOwnReply || currentUser?.role === 'admin';
-
-                        return (
-                          <div key={reply.id} className="flex items-start gap-2 text-xs">
-                            <button
-                              type="button"
-                              onClick={(e) =>
-                                openAlumniProfile(e, reply.author_profile_id || reply.user_id || null)
-                              }
-                              className={`w-6 h-6 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center shrink-0 text-[9px] overflow-hidden ${
-                                reply.author_profile_id || reply.user_id ? 'cursor-pointer hover:opacity-85' : ''
-                              }`}
-                            >
-                              {reply.author_avatar && (reply.author_avatar.startsWith('http') || reply.author_avatar.startsWith('/') || reply.author_avatar.startsWith('data:image/')) ? (
-                                <img src={reply.author_avatar} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                              ) : (
-                                reply.author?.[0]?.toUpperCase() || 'U'
-                              )}
-                            </button>
-                            <div className="flex-1 min-w-0">
-                              <div className="relative inline-block max-w-full bg-white p-2 rounded-xl border border-gray-200/80 shadow-2xs">
-                                <div className="flex items-center justify-between gap-2">
-                                  {reply.author_profile_id || reply.user_id ? (
-                                    <button
-                                      type="button"
-                                      onClick={(e) =>
-                                        openAlumniProfile(
-                                          e,
-                                          reply.author_profile_id || reply.user_id || null
-                                        )
-                                      }
-                                      className="font-bold text-gray-900 hover:text-orange-600 hover:underline text-[11px] truncate cursor-pointer text-left"
-                                    >
-                                      {reply.author}
-                                    </button>
-                                  ) : (
-                                    <span className="font-bold text-gray-900 text-[11px] truncate">{reply.author}</span>
-                                  )}
-                                  <span className="text-[9px] text-gray-400 shrink-0">{formatDate(reply.created_at)}</span>
-                                </div>
-                                <p className="text-gray-700 mt-0.5 text-xs break-words">
-                                  <MentionText
-                                    text={reply.content}
-                                    mentionedProfiles={reply.mentioned_profiles}
-                                  />
-                                </p>
-
-                                {(reply.like_count || 0) > 0 && (
-                                  <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-gray-200/90 rounded-full px-1.5 py-0.5 text-[9px] shadow-2xs text-gray-700 font-medium">
-                                    <span>
-                                      {reply.top_reactions && reply.top_reactions.length > 0
-                                        ? reply.top_reactions.join('')
-                                        : reply.user_reaction || '👍'}
-                                    </span>
-                                    <span className="text-[8px] font-semibold text-gray-600">{reply.like_count}</span>
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-3 px-2 pt-1 text-[10px] font-semibold text-gray-500">
-                                <div
-                                  className="relative inline-block"
-                                  onMouseEnter={() => {
-                                    if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
-                                    setActiveCommentReactionPickerId(reply.id);
-                                  }}
-                                  onMouseLeave={() => {
-                                    commentPickerTimeoutRef.current = setTimeout(() => {
-                                      setActiveCommentReactionPickerId((curr) => (curr === reply.id ? null : curr));
-                                    }, 350);
-                                  }}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => handleReactComment(reply.id, reply.user_reaction || '👍')}
-                                    className={`hover:underline cursor-pointer flex items-center gap-1 transition-colors ${
-                                      reply.liked ? 'text-blue-600 font-bold' : 'text-gray-500 hover:text-gray-700'
-                                    }`}
-                                  >
-                                    <span>{reply.user_reaction || '👍'}</span>
-                                    <span>{reply.liked ? 'Endorsed' : 'Endorse'}</span>
-                                  </button>
-
-                                  {activeCommentReactionPickerId === reply.id && (
-                                    <div
-                                      className="absolute -top-10 left-0 z-30 bg-white border border-gray-200/90 rounded-full px-2 py-0.5 shadow-xl flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150"
-                                      onMouseEnter={() => {
-                                        if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
-                                      }}
-                                    >
-                                      {REAL_REACTIONS.map((r) => (
-                                        <button
-                                          key={r.emoji}
-                                          type="button"
-                                          onClick={() => {
-                                            handleReactComment(reply.id, r.emoji);
-                                            setActiveCommentReactionPickerId(null);
-                                          }}
-                                          className="text-base p-1 rounded-full hover:scale-130 transition-transform duration-150 cursor-pointer active:scale-110"
-                                          title={r.label}
-                                        >
-                                          {r.emoji}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setReplyingToCommentId(c.id);
-                                    setReplyingToAuthorName(reply.author);
-                                    setReplyText(`@${reply.author} `);
-                                  }}
-                                  className="hover:underline cursor-pointer text-gray-600 hover:text-orange-600 transition-colors"
-                                >
-                                  Reply
-                                </button>
-
-                                {canDeleteReply && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteComment(reply.id)}
-                                    className="text-gray-400 hover:text-red-600 cursor-pointer"
-                                  >
-                                    Delete
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      ))}
                     </div>
                   )}
+                </div>
+                <div className="flex items-center gap-1.5 px-2 py-1 text-gray-600 text-xs font-medium">
+                  <ChatBubbleOvalLeftIcon className="w-4 h-4 text-gray-400" />
+                  <span>{totalCommentCount} Comments</span>
+                </div>
+              </div>
 
-                  {/* Inline Reply Input */}
-                  {replyingToCommentId === c.id && (
-                    <div className="ml-5 sm:ml-10 pt-1.5 animate-in fade-in space-y-1">
-                      <div className="flex items-center justify-between text-[11px] text-gray-500 px-1">
-                        <span>
-                          Replying to <span className="font-semibold text-orange-600">{replyingToAuthorName || c.author}</span>
-                        </span>
+              {likeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleOpenReactionsModal}
+                  className="flex items-center gap-1.5 cursor-pointer hover:underline text-xs text-gray-600"
+                  title="View who reacted"
+                >
+                  <div className="flex items-center -space-x-1 select-none">
+                    {(topReactions.length > 0 ? topReactions : ['👍']).map((emoji: string, idx: number) => (
+                      <span
+                        key={idx}
+                        className="w-5 h-5 rounded-full bg-white ring-1 ring-gray-200 flex items-center justify-center text-xs shadow-2xs"
+                      >
+                        {emoji}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="font-medium">{likeCount}</span>
+                </button>
+              )}
+            </div>
+
+            {/* People who reacted sub-modal inside Post Detail */}
+            {showReactionsModal && (
+              <div
+                className="fixed inset-0 z-[10010] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
+                onClick={() => setShowReactionsModal(false)}
+              >
+                <div
+                  className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-gray-100 max-h-[80vh] flex flex-col"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <h4 className="text-sm font-bold text-gray-900">People who reacted</h4>
+                    <button
+                      type="button"
+                      onClick={() => setShowReactionsModal(false)}
+                      className="p-1 text-gray-400 hover:text-gray-600 rounded-full cursor-pointer"
+                    >
+                      <XMarkIcon className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1 px-3 py-2 border-b border-gray-100 overflow-x-auto text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReactionTab('all')}
+                      className={`px-2.5 py-1 rounded-full font-semibold cursor-pointer ${selectedReactionTab === 'all' ? 'bg-orange-500 text-white' : 'text-gray-600 hover:bg-gray-100'
+                        }`}
+                    >
+                      All ({reactionsList.length})
+                    </button>
+                    {Array.from(new Set(reactionsList.map((r) => r.reaction_type))).map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => setSelectedReactionTab(emoji)}
+                        className={`px-2.5 py-1 rounded-full font-semibold flex items-center gap-1 cursor-pointer ${selectedReactionTab === emoji ? 'bg-orange-500 text-white' : 'text-gray-600 hover:bg-gray-100'
+                          }`}
+                      >
+                        <span>{emoji}</span>
+                        <span>{reactionsList.filter((r) => r.reaction_type === emoji).length}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="p-3 space-y-2 max-h-60 overflow-y-auto">
+                    {loadingReactions ? (
+                      <p className="text-xs text-gray-400 text-center py-6">Loading reactions...</p>
+                    ) : reactionsList.length === 0 ? (
+                      <p className="text-xs text-gray-400 text-center py-6">No reactions yet.</p>
+                    ) : (
+                      reactionsList
+                        .filter((r) => selectedReactionTab === 'all' || r.reaction_type === selectedReactionTab)
+                        .map((item) => {
+                          const targetPid = item.profile_id || item.user_id || null;
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={(e) => {
+                                if (!targetPid) return;
+                                setShowReactionsModal(false);
+                                openAlumniProfile(e, targetPid);
+                              }}
+                              className={`flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-50 ${targetPid ? 'cursor-pointer' : ''
+                                }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="relative">
+                                  <div className="w-8 h-8 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center text-xs overflow-hidden shrink-0">
+                                    {item.avatar ? (
+                                      <img src={item.avatar} alt="" className="w-full h-full object-cover" />
+                                    ) : (
+                                      (item.name || 'A').charAt(0)
+                                    )}
+                                  </div>
+                                  <span className="absolute -bottom-1 -right-1 text-xs">{item.reaction_type}</span>
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-gray-900 hover:text-orange-600 truncate">
+                                    {item.name}
+                                  </p>
+                                  {item.headline && <p className="text-[10px] text-gray-400 truncate">{item.headline}</p>}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Comments section */}
+          <div className="p-4 bg-gray-50/70 border-t border-gray-100">
+            <h4 className="text-xs font-bold text-gray-800 mb-3">
+              Discussion & Comments ({totalCommentCount})
+            </h4>
+
+            {/* Add comment input */}
+            <form onSubmit={handleAddComment} className="flex items-center gap-2 mb-4">
+              <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                {currentProfile?.avatar_url ? (
+                  <img src={currentProfile.avatar_url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  userInitial
+                )}
+              </div>
+              <div className="flex-1 min-w-0 bg-white border border-gray-200 rounded-full px-4 py-2 focus-within:ring-1 focus-within:ring-orange-500 focus-within:border-orange-500 transition-all shadow-2xs">
+                <MentionInput
+                  as="input"
+                  value={commentText}
+                  onChange={setCommentText}
+                  onMentionSelect={(candidate: MentionCandidate) => {
+                    setCommentMentions((prev) =>
+                      prev.some((m) => m.id === candidate.id)
+                        ? prev
+                        : [...prev, { id: candidate.id, name: candidate.name }]
+                    );
+                  }}
+                  dropdownPosition="top"
+                  placeholder="Write a comment or response... (type @ to mention)"
+                  className="w-full bg-transparent text-xs text-gray-800 placeholder-gray-400 outline-none"
+                  autoFocus
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!commentText.trim() || submittingComment}
+                className="px-4 py-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-full text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
+              >
+                Submit
+              </button>
+            </form>
+
+            {/* Comments list */}
+            {loadingComments ? (
+              <div className="py-2">
+                <SkeletonCommentList count={3} />
+              </div>
+            ) : comments.length === 0 ? (
+              <div className="py-6 text-center text-xs text-gray-400 bg-white rounded-xl border border-gray-100 p-4">
+                No comments yet. Be the first to join the conversation!
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {comments.map((c) => {
+                  const isOwnComment = currentUser?.id && c.user_id && currentUser.id === c.user_id;
+                  const canDelete = isOwnComment || currentUser?.role === 'admin';
+                  return (
+                    <div key={c.id} className="space-y-2">
+                      <div className="flex items-start gap-2.5 text-xs group">
                         <button
                           type="button"
-                          onClick={() => {
-                            setReplyingToCommentId(null);
-                            setReplyText('');
-                            setReplyingToAuthorName(null);
-                          }}
-                          className="text-gray-400 hover:text-gray-600 cursor-pointer text-[10px]"
+                          onClick={(e) => openAlumniProfile(e, c.author_profile_id || c.user_id || null)}
+                          className={`w-8 h-8 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center shrink-0 text-xs overflow-hidden shadow-2xs ${c.author_profile_id || c.user_id ? 'cursor-pointer hover:opacity-85' : ''
+                            }`}
                         >
-                          Cancel
+                          {c.author_avatar && (c.author_avatar.startsWith('http') || c.author_avatar.startsWith('/') || c.author_avatar.startsWith('data:image/')) ? (
+                            <img src={c.author_avatar} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                          ) : (
+                            c.author?.[0]?.toUpperCase() || 'U'
+                          )}
                         </button>
-                      </div>
-                      <div className="flex items-center gap-1.5 sm:gap-2">
-                        <div className="flex-1 min-w-0 relative flex items-center bg-white border border-gray-200 rounded-full px-3 py-1 focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500 transition-all">
-                          <MentionInput
-                            as="input"
-                            value={replyText}
-                            onChange={setReplyText}
-                            onMentionSelect={(candidate: MentionCandidate) => {
-                              setReplyMentions((prev) =>
-                                prev.some((m) => m.id === candidate.id)
-                                  ? prev
-                                  : [...prev, { id: candidate.id, name: candidate.name }]
-                              );
-                            }}
-                            dropdownPosition="top"
-                            placeholder={`Reply to ${replyingToAuthorName || c.author}... (type @ to mention)`}
-                            className="w-full bg-transparent text-xs outline-none pr-1"
-                            autoFocus
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                handleAddReply(c.id);
-                              }
-                            }}
-                          />
-                          <div className="relative shrink-0">
+                        <div className="flex-1 min-w-0">
+                          <div className="relative inline-block max-w-full bg-white p-3 rounded-2xl border border-gray-200/70 shadow-2xs">
+                            <div className="flex items-center justify-between gap-3 mb-0.5">
+                              {c.author_profile_id || c.user_id ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) =>
+                                    openAlumniProfile(e, c.author_profile_id || c.user_id || null)
+                                  }
+                                  className="font-bold text-gray-900 hover:text-orange-600 hover:underline truncate cursor-pointer text-left"
+                                >
+                                  {c.author}
+                                </button>
+                              ) : (
+                                <span className="font-bold text-gray-900 truncate">{c.author}</span>
+                              )}
+                              <span className="text-[10px] text-gray-400 shrink-0">{formatDate(c.created_at)}</span>
+                            </div>
+                            <p className="text-gray-700 leading-relaxed whitespace-pre-line break-words">
+                              <MentionText
+                                text={c.content}
+                                mentionedProfiles={c.mentioned_profiles}
+                              />
+                            </p>
+
+                            {/* Reaction badge */}
+                            {(c.like_count || 0) > 0 && (
+                              <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-gray-200/90 rounded-full px-1.5 py-0.5 text-[10px] shadow-2xs text-gray-700 font-medium">
+                                <span>
+                                  {c.top_reactions && c.top_reactions.length > 0
+                                    ? c.top_reactions.join('')
+                                    : c.user_reaction || '👍'}
+                                </span>
+                                <span className="text-[9px] font-semibold text-gray-600">{c.like_count}</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Action Links: Endorse, Reply, Delete */}
+                          <div className="flex items-center gap-3 px-2 pt-1 text-[11px] font-semibold text-gray-500">
+                            <div
+                              className="relative inline-block"
+                              onMouseEnter={() => {
+                                if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
+                                setActiveCommentReactionPickerId(c.id);
+                              }}
+                              onMouseLeave={() => {
+                                commentPickerTimeoutRef.current = setTimeout(() => {
+                                  setActiveCommentReactionPickerId((curr) => (curr === c.id ? null : curr));
+                                }, 350);
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleReactComment(c.id, c.user_reaction || '👍')}
+                                className={`hover:underline cursor-pointer flex items-center gap-1 transition-colors ${c.liked ? 'text-blue-600 font-bold' : 'text-gray-500 hover:text-gray-700'
+                                  }`}
+                              >
+                                <span>{c.user_reaction || '👍'}</span>
+                                <span>{c.liked ? 'Endorsed' : 'Endorse'}</span>
+                              </button>
+
+                              {/* Floating Reaction Picker */}
+                              {activeCommentReactionPickerId === c.id && (
+                                <div
+                                  className="absolute -top-10 left-0 z-30 bg-white border border-gray-200/90 rounded-full px-2 py-0.5 shadow-xl flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150"
+                                  onMouseEnter={() => {
+                                    if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
+                                  }}
+                                >
+                                  {REAL_REACTIONS.map((r) => (
+                                    <button
+                                      key={r.emoji}
+                                      type="button"
+                                      onClick={() => {
+                                        handleReactComment(c.id, r.emoji);
+                                        setActiveCommentReactionPickerId(null);
+                                      }}
+                                      className="text-base p-1 rounded-full hover:scale-130 transition-transform duration-150 cursor-pointer active:scale-110"
+                                      title={r.label}
+                                    >
+                                      {r.emoji}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
                             <button
                               type="button"
-                              onClick={() => setShowReplyEmojiPicker((prev) => !prev)}
-                              className="p-1 text-gray-400 hover:text-gray-600 rounded-full transition-colors cursor-pointer"
-                              title="Insert emoji"
+                              onClick={() => {
+                                if (replyingToCommentId === c.id && !replyText) {
+                                  setReplyingToCommentId(null);
+                                  setReplyingToAuthorName(null);
+                                } else {
+                                  setReplyingToCommentId(c.id);
+                                  setReplyingToAuthorName(c.author);
+                                  setReplyText('');
+                                }
+                              }}
+                              className="hover:underline cursor-pointer text-gray-600 hover:text-orange-600 transition-colors"
                             >
-                              <FaceSmileIcon className="w-3.5 h-3.5" />
+                              Reply
                             </button>
-                            {showReplyEmojiPicker && (
-                              <EmojiPicker
-                                position="top"
-                                className="right-0"
-                                onSelect={(emoji) => {
-                                  setReplyText((prev) => prev + emoji);
-                                }}
-                                onClose={() => setShowReplyEmojiPicker(false)}
-                              />
+
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteComment(c.id)}
+                                className="text-gray-400 hover:text-red-600 cursor-pointer"
+                              >
+                                Delete
+                              </button>
                             )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleAddReply(c.id)}
-                          disabled={!replyText.trim() || submittingReply}
-                          className="px-3.5 py-1 bg-orange-500 text-white rounded-full text-xs font-semibold hover:bg-orange-600 disabled:opacity-40 cursor-pointer transition-colors shadow-2xs"
-                        >
-                          Reply
-                        </button>
                       </div>
+
+                      {/* Nested Replies */}
+                      {c.replies && c.replies.length > 0 && (
+                        <div className="ml-5 sm:ml-10 pl-3 border-l-2 border-gray-200 space-y-2.5">
+                          {c.replies.map((reply: any) => {
+                            const isOwnReply = currentUser?.id && reply.user_id && currentUser.id === reply.user_id;
+                            const canDeleteReply = isOwnReply || currentUser?.role === 'admin';
+
+                            return (
+                              <div key={reply.id} className="flex items-start gap-2 text-xs">
+                                <button
+                                  type="button"
+                                  onClick={(e) =>
+                                    openAlumniProfile(e, reply.author_profile_id || reply.user_id || null)
+                                  }
+                                  className={`w-6 h-6 rounded-full bg-gray-200 text-gray-700 font-bold flex items-center justify-center shrink-0 text-[9px] overflow-hidden ${reply.author_profile_id || reply.user_id ? 'cursor-pointer hover:opacity-85' : ''
+                                    }`}
+                                >
+                                  {reply.author_avatar && (reply.author_avatar.startsWith('http') || reply.author_avatar.startsWith('/') || reply.author_avatar.startsWith('data:image/')) ? (
+                                    <img src={reply.author_avatar} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                  ) : (
+                                    reply.author?.[0]?.toUpperCase() || 'U'
+                                  )}
+                                </button>
+                                <div className="flex-1 min-w-0">
+                                  <div className="relative inline-block max-w-full bg-white p-2 rounded-xl border border-gray-200/80 shadow-2xs">
+                                    <div className="flex items-center justify-between gap-2">
+                                      {reply.author_profile_id || reply.user_id ? (
+                                        <button
+                                          type="button"
+                                          onClick={(e) =>
+                                            openAlumniProfile(
+                                              e,
+                                              reply.author_profile_id || reply.user_id || null
+                                            )
+                                          }
+                                          className="font-bold text-gray-900 hover:text-orange-600 hover:underline text-[11px] truncate cursor-pointer text-left"
+                                        >
+                                          {reply.author}
+                                        </button>
+                                      ) : (
+                                        <span className="font-bold text-gray-900 text-[11px] truncate">{reply.author}</span>
+                                      )}
+                                      <span className="text-[9px] text-gray-400 shrink-0">{formatDate(reply.created_at)}</span>
+                                    </div>
+                                    <p className="text-gray-700 mt-0.5 text-xs break-words">
+                                      <MentionText
+                                        text={reply.content}
+                                        mentionedProfiles={reply.mentioned_profiles}
+                                      />
+                                    </p>
+
+                                    {(reply.like_count || 0) > 0 && (
+                                      <div className="absolute -bottom-2.5 right-2 flex items-center gap-0.5 bg-white border border-gray-200/90 rounded-full px-1.5 py-0.5 text-[9px] shadow-2xs text-gray-700 font-medium">
+                                        <span>
+                                          {reply.top_reactions && reply.top_reactions.length > 0
+                                            ? reply.top_reactions.join('')
+                                            : reply.user_reaction || '👍'}
+                                        </span>
+                                        <span className="text-[8px] font-semibold text-gray-600">{reply.like_count}</span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-3 px-2 pt-1 text-[10px] font-semibold text-gray-500">
+                                    <div
+                                      className="relative inline-block"
+                                      onMouseEnter={() => {
+                                        if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
+                                        setActiveCommentReactionPickerId(reply.id);
+                                      }}
+                                      onMouseLeave={() => {
+                                        commentPickerTimeoutRef.current = setTimeout(() => {
+                                          setActiveCommentReactionPickerId((curr) => (curr === reply.id ? null : curr));
+                                        }, 350);
+                                      }}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => handleReactComment(reply.id, reply.user_reaction || '👍')}
+                                        className={`hover:underline cursor-pointer flex items-center gap-1 transition-colors ${reply.liked ? 'text-blue-600 font-bold' : 'text-gray-500 hover:text-gray-700'
+                                          }`}
+                                      >
+                                        <span>{reply.user_reaction || '👍'}</span>
+                                        <span>{reply.liked ? 'Endorsed' : 'Endorse'}</span>
+                                      </button>
+
+                                      {activeCommentReactionPickerId === reply.id && (
+                                        <div
+                                          className="absolute -top-10 left-0 z-30 bg-white border border-gray-200/90 rounded-full px-2 py-0.5 shadow-xl flex items-center gap-1 animate-in fade-in zoom-in-95 duration-150"
+                                          onMouseEnter={() => {
+                                            if (commentPickerTimeoutRef.current) clearTimeout(commentPickerTimeoutRef.current);
+                                          }}
+                                        >
+                                          {REAL_REACTIONS.map((r) => (
+                                            <button
+                                              key={r.emoji}
+                                              type="button"
+                                              onClick={() => {
+                                                handleReactComment(reply.id, r.emoji);
+                                                setActiveCommentReactionPickerId(null);
+                                              }}
+                                              className="text-base p-1 rounded-full hover:scale-130 transition-transform duration-150 cursor-pointer active:scale-110"
+                                              title={r.label}
+                                            >
+                                              {r.emoji}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReplyingToCommentId(c.id);
+                                        setReplyingToAuthorName(reply.author);
+                                        setReplyText(`@${reply.author} `);
+                                      }}
+                                      className="hover:underline cursor-pointer text-gray-600 hover:text-orange-600 transition-colors"
+                                    >
+                                      Reply
+                                    </button>
+
+                                    {canDeleteReply && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteComment(reply.id)}
+                                        className="text-gray-400 hover:text-red-600 cursor-pointer"
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Inline Reply Input */}
+                      {replyingToCommentId === c.id && (
+                        <div className="ml-5 sm:ml-10 pt-1.5 animate-in fade-in space-y-1">
+                          <div className="flex items-center justify-between text-[11px] text-gray-500 px-1">
+                            <span>
+                              Replying to <span className="font-semibold text-orange-600">{replyingToAuthorName || c.author}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyingToCommentId(null);
+                                setReplyText('');
+                                setReplyingToAuthorName(null);
+                              }}
+                              className="text-gray-400 hover:text-gray-600 cursor-pointer text-[10px]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <div className="flex-1 min-w-0 relative flex items-center bg-white border border-gray-200 rounded-full px-3 py-1 focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500 transition-all">
+                              <MentionInput
+                                as="input"
+                                value={replyText}
+                                onChange={setReplyText}
+                                onMentionSelect={(candidate: MentionCandidate) => {
+                                  setReplyMentions((prev) =>
+                                    prev.some((m) => m.id === candidate.id)
+                                      ? prev
+                                      : [...prev, { id: candidate.id, name: candidate.name }]
+                                  );
+                                }}
+                                dropdownPosition="top"
+                                placeholder={`Reply to ${replyingToAuthorName || c.author}... (type @ to mention)`}
+                                className="w-full bg-transparent text-xs outline-none pr-1"
+                                autoFocus
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleAddReply(c.id);
+                                  }
+                                }}
+                              />
+                              <div className="relative shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowReplyEmojiPicker((prev) => !prev)}
+                                  className="p-1 text-gray-400 hover:text-gray-600 rounded-full transition-colors cursor-pointer"
+                                  title="Insert emoji"
+                                >
+                                  <FaceSmileIcon className="w-3.5 h-3.5" />
+                                </button>
+                                {showReplyEmojiPicker && (
+                                  <EmojiPicker
+                                    position="top"
+                                    className="right-0"
+                                    onSelect={(emoji) => {
+                                      setReplyText((prev) => prev + emoji);
+                                    }}
+                                    onClose={() => setShowReplyEmojiPicker(false)}
+                                  />
+                                )}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAddReply(c.id)}
+                              disabled={!replyText.trim() || submittingReply}
+                              className="px-3.5 py-1 bg-orange-500 text-white rounded-full text-xs font-semibold hover:bg-orange-600 disabled:opacity-40 cursor-pointer transition-colors shadow-2xs"
+                            >
+                              Reply
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
         </div>
       </div>
 
@@ -1441,8 +1439,8 @@ function extractFeedSidebarData(data: any[]) {
       date: e.event_date
         ? new Date(e.event_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
         : e.created_at
-        ? new Date(e.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-        : '',
+          ? new Date(e.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+          : '',
     }));
   return { ann, evts };
 }
@@ -1530,7 +1528,7 @@ function RightSidebar({ refreshKey }: { refreshKey?: number }) {
         const { ann, evts } = extractFeedSidebarData(data);
         if (ann.length) setAnnouncements(ann);
         if (evts.length) setEvents(evts);
-      }).catch(() => {}),
+      }).catch(() => { }),
       careerTrendsApi.list().then((data: any) => {
         const parsed = extractTrendsSidebarData(data);
         if (!parsed) return;
@@ -1538,11 +1536,11 @@ function RightSidebar({ refreshKey }: { refreshKey?: number }) {
         setEmployers(parsed.employers);
         setHighlights(parsed.highlights);
         if (parsed.statusDist.length) setStatusDist(parsed.statusDist);
-      }).catch(() => {}),
+      }).catch(() => { }),
       profileApi.get().then((p: any) => {
         if (!p) return;
         setProfileCompletion(extractProfileCompletionData(p));
-      }).catch(() => {}),
+      }).catch(() => { }),
     ]);
   }, [refreshKey]);
 
@@ -1657,39 +1655,39 @@ function RightSidebar({ refreshKey }: { refreshKey?: number }) {
         (highlights.topIndustry && highlights.topIndustry !== 'N/A') ||
         (highlights.averageExperience && highlights.averageExperience !== 'N/A')
       ) && (
-        <div className="bg-white border border-gray-200 rounded-lg p-3">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <BriefcaseIcon className="w-4 h-4 text-orange-500" />
-            Career Highlights
-          </h3>
-          <div className="space-y-1.5 text-xs">
-            {highlights.mostCommonCareer && highlights.mostCommonCareer !== 'N/A' && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Most Common Career</span>
-                <span className="font-medium text-gray-800">{highlights.mostCommonCareer}</span>
-              </div>
-            )}
-            {highlights.fastestGrowing && highlights.fastestGrowing !== 'N/A' && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Fastest Growing</span>
-                <span className="font-medium text-orange-600">{highlights.fastestGrowing}</span>
-              </div>
-            )}
-            {highlights.topIndustry && highlights.topIndustry !== 'N/A' && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Top Industry</span>
-                <span className="font-medium text-gray-800">{highlights.topIndustry}</span>
-              </div>
-            )}
-            {highlights.averageExperience && highlights.averageExperience !== 'N/A' && (
-              <div className="flex justify-between">
-                <span className="text-gray-500">Average Experience</span>
-                <span className="font-medium text-gray-800">{highlights.averageExperience}</span>
-              </div>
-            )}
+          <div className="bg-white border border-gray-200 rounded-lg p-3">
+            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <BriefcaseIcon className="w-4 h-4 text-orange-500" />
+              Career Highlights
+            </h3>
+            <div className="space-y-1.5 text-xs">
+              {highlights.mostCommonCareer && highlights.mostCommonCareer !== 'N/A' && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Most Common Career</span>
+                  <span className="font-medium text-gray-800">{highlights.mostCommonCareer}</span>
+                </div>
+              )}
+              {highlights.fastestGrowing && highlights.fastestGrowing !== 'N/A' && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Fastest Growing</span>
+                  <span className="font-medium text-orange-600">{highlights.fastestGrowing}</span>
+                </div>
+              )}
+              {highlights.topIndustry && highlights.topIndustry !== 'N/A' && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Top Industry</span>
+                  <span className="font-medium text-gray-800">{highlights.topIndustry}</span>
+                </div>
+              )}
+              {highlights.averageExperience && highlights.averageExperience !== 'N/A' && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Average Experience</span>
+                  <span className="font-medium text-gray-800">{highlights.averageExperience}</span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {statusDist.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-lg p-3">
@@ -1859,7 +1857,7 @@ export default function DashboardPage() {
   }, [setSearchParams]);
 
   useEffect(() => {
-    profileApi.get().then((p) => { if (p) setProfile(p); }).catch(() => {});
+    profileApi.get().then((p) => { if (p) setProfile(p); }).catch(() => { });
   }, []);
 
 
@@ -1980,7 +1978,7 @@ export default function DashboardPage() {
       if (channel && isSupabaseConfigured) {
         try {
           supabase.removeChannel(channel);
-        } catch {}
+        } catch { }
       }
       window.removeEventListener('focus', handleFocus);
     };
@@ -2056,11 +2054,10 @@ export default function DashboardPage() {
             <button
               key={tab.id}
               onClick={() => setCategoryFilter(tab.id)}
-              className={`px-3 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap ${
-                categoryFilter === tab.id
+              className={`px-3 py-1 text-xs font-semibold rounded-full transition-all whitespace-nowrap ${categoryFilter === tab.id
                   ? 'bg-orange-500 text-white shadow-xs'
                   : 'text-gray-600 hover:bg-gray-100'
-              }`}
+                }`}
             >
               {tab.label}
             </button>

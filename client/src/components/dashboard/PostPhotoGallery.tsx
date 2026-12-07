@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   XMarkIcon,
@@ -14,12 +14,44 @@ interface PostPhotoGalleryProps {
   className?: string;
 }
 
+function isExpiredFbCdnUrl(url?: string | null): boolean {
+  if (!url || !/fbcdn\.net|fbsbx\.com/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    const oe = parsed.searchParams.get('oe');
+    const oh = parsed.searchParams.get('oh');
+    if (!oh || oh.length < 24 || !oe || !/^[0-9a-f]+$/i.test(oe)) return true;
+    const expiryMs = parseInt(oe, 16) * 1000;
+    return !Number.isFinite(expiryMs) || expiryMs <= Date.now() + 60 * 1000;
+  } catch {
+    return true;
+  }
+}
+
 export function PostPhotoGallery({
   images,
   onImageClick,
   className = '',
 }: PostPhotoGalleryProps) {
-  const cleanImages = (images || []).filter(Boolean);
+  const [failedUrls, setFailedUrls] = useState<Set<string>>(() => new Set());
+  const imagesKey = (images || []).join('|');
+
+  useEffect(() => {
+    setFailedUrls(new Set());
+  }, [imagesKey]);
+
+  const handleImageError = useCallback((url: string) => {
+    setFailedUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  }, []);
+
+  const cleanImages = (images || []).filter(
+    (u) => Boolean(u) && !isExpiredFbCdnUrl(u) && !failedUrls.has(u)
+  );
   if (cleanImages.length === 0) return null;
 
   const count = cleanImages.length;
@@ -40,6 +72,8 @@ export function PostPhotoGallery({
           <img
             src={cleanImages[0]}
             alt=""
+            referrerPolicy="no-referrer"
+            onError={() => handleImageError(cleanImages[0])}
             className="w-full h-auto max-h-[500px] object-cover md:object-contain hover:opacity-95 transition-opacity cursor-pointer"
             onClick={() => onImageClick?.(0)}
           />
@@ -70,6 +104,8 @@ export function PostPhotoGallery({
               <img
                 src={img}
                 alt={`Photo ${idx + 1}`}
+                referrerPolicy="no-referrer"
+                onError={() => handleImageError(img)}
                 className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
               />
             </div>
@@ -87,6 +123,8 @@ export function PostPhotoGallery({
             <img
               src={cleanImages[0]}
               alt="Photo 1"
+              referrerPolicy="no-referrer"
+              onError={() => handleImageError(cleanImages[0])}
               className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
             />
           </div>
@@ -100,6 +138,8 @@ export function PostPhotoGallery({
                 <img
                   src={img}
                   alt={`Photo ${idx + 2}`}
+                  referrerPolicy="no-referrer"
+                  onError={() => handleImageError(img)}
                   className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
                 />
               </div>
@@ -120,6 +160,8 @@ export function PostPhotoGallery({
               <img
                 src={img}
                 alt={`Photo ${idx + 1}`}
+                referrerPolicy="no-referrer"
+                onError={() => handleImageError(img)}
                 className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
               />
             </div>
@@ -139,6 +181,8 @@ export function PostPhotoGallery({
               <img
                 src={img}
                 alt={`Photo ${idx + 1}`}
+                referrerPolicy="no-referrer"
+                onError={() => handleImageError(img)}
                 className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
               />
             </div>
@@ -150,6 +194,8 @@ export function PostPhotoGallery({
             <img
               src={cleanImages[3]}
               alt="Photo 4"
+              referrerPolicy="no-referrer"
+              onError={() => handleImageError(cleanImages[3])}
               className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
             />
             <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white backdrop-blur-[2px] group-hover:bg-black/50 transition-colors">
@@ -178,7 +224,7 @@ export function PostPhotoLightbox({
   onClose,
   onChangeIndex,
 }: PostPhotoLightboxProps) {
-  const cleanImages = (images || []).filter(Boolean);
+  const cleanImages = (images || []).filter((u) => Boolean(u) && !isExpiredFbCdnUrl(u));
 
   const handlePrev = useCallback(() => {
     if (cleanImages.length <= 1) return;
@@ -267,6 +313,7 @@ export function PostPhotoLightbox({
           key={currentImage}
           src={currentImage}
           alt={`Photo ${currentIndex + 1}`}
+          referrerPolicy="no-referrer"
           className="max-h-[78vh] max-w-full w-auto h-auto object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-150"
         />
 
@@ -300,7 +347,7 @@ export function PostPhotoLightbox({
                   : 'border-transparent opacity-50 hover:opacity-80'
               }`}
             >
-              <img src={thumb} alt="" className="w-full h-full object-cover" />
+              <img src={thumb} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
             </button>
           ))}
         </div>

@@ -162,6 +162,21 @@ const PESO_CTU_SLIDES: PesoCtuSlide[] = [
 ];
 
 const PESO_FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=100085444406442';
+const LANDING_FALLBACK_JOB_IMAGE = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85';
+
+function isExpiredFbCdnUrl(url?: string | null): boolean {
+  if (!url || !/fbcdn\.net|fbsbx\.com/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    const oe = parsed.searchParams.get('oe');
+    const oh = parsed.searchParams.get('oh');
+    if (!oh || oh.length < 24 || !oe || !/^[0-9a-f]+$/i.test(oe)) return true;
+    const expiryMs = parseInt(oe, 16) * 1000;
+    return !Number.isFinite(expiryMs) || expiryMs <= Date.now() + 60 * 1000;
+  } catch {
+    return true;
+  }
+}
 
 function getJobRelatedSlides(job: {
   id: string;
@@ -172,12 +187,15 @@ function getJobRelatedSlides(job: {
   poster_url?: string | null;
   gallery_images?: string[];
 }): Array<{ image: string; title: string; subtitle: string; caption: string }> {
-  if (Array.isArray(job.gallery_images) && job.gallery_images.length > 0) {
-    return job.gallery_images.map((imgUrl, idx) => ({
+  const validGallery = Array.isArray(job.gallery_images)
+    ? job.gallery_images.filter((u) => Boolean(u) && !isExpiredFbCdnUrl(u))
+    : [];
+  if (validGallery.length > 0) {
+    return validGallery.map((imgUrl, idx) => ({
       image: imgUrl,
       title: job.position,
       subtitle: `${job.company_name} · ${job.location}`,
-      caption: `PESO - CITY OF NAGA, CEBU FACEBOOK HIRING ADVISORY (${idx + 1}/${job.gallery_images!.length})`,
+      caption: `PESO - CITY OF NAGA, CEBU FACEBOOK HIRING ADVISORY (${idx + 1}/${validGallery.length})`,
     }));
   }
   const text = `${job.position || ''} ${job.company_name || ''} ${job.industry || ''}`.toLowerCase();
@@ -244,7 +262,7 @@ function getJobRelatedSlides(job: {
     ];
   }
 
-  if (job.poster_url) {
+  if (job.poster_url && !isExpiredFbCdnUrl(job.poster_url)) {
     pool = [
       {
         image: job.poster_url,
@@ -741,15 +759,14 @@ export default function LandingPage() {
         initial={{ opacity: 0, y: -14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-500 ${
-          mobileMenuOpen
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-500 ${mobileMenuOpen
             ? 'bg-transparent text-white'
             : showHeader
               ? 'bg-white/95 backdrop-blur-xl shadow-[0_1px_20px_rgba(0,0,0,0.06)]'
               : mobileHeroScrolled
                 ? 'bg-slate-950/75 backdrop-blur-lg border-b border-white/10 lg:bg-transparent lg:backdrop-blur-none lg:border-b-0'
                 : 'bg-transparent'
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <button onClick={scrollToTop} className="flex items-center gap-3 text-left group">
@@ -769,13 +786,12 @@ export default function LandingPage() {
               <button
                 key={section.id}
                 onClick={() => scrollTo(section.id)}
-                className={`relative px-3 py-2 text-sm font-medium rounded-lg transition-all ${
-                  activeSection === section.id
+                className={`relative px-3 py-2 text-sm font-medium rounded-lg transition-all ${activeSection === section.id
                     ? 'text-ctu-marigold bg-ctu-marigold/5'
                     : showHeader
                       ? 'text-gray-500 hover:text-ctu-blue hover:bg-ctu-blue/5'
                       : 'text-white/70 hover:text-white hover:bg-white/5'
-                }`}
+                  }`}
               >
                 {section.label}
               </button>
@@ -786,21 +802,19 @@ export default function LandingPage() {
             <div className="hidden lg:flex items-center gap-3">
               <Link
                 to="/auth/login"
-                className={`text-sm px-5 py-2 rounded-xl font-medium transition-all ${
-                  showHeader
+                className={`text-sm px-5 py-2 rounded-xl font-medium transition-all ${showHeader
                     ? 'text-ctu-blue border border-ctu-blue/20 hover:bg-ctu-blue hover:text-white hover:border-ctu-blue'
                     : 'border border-white/30 text-white/90 hover:bg-white/10 hover:border-white/50'
-                }`}
+                  }`}
               >
                 Sign In
               </Link>
               <Link
                 to="/auth/register"
-                className={`text-sm px-5 py-2 rounded-xl font-medium transition-all ${
-                  showHeader
+                className={`text-sm px-5 py-2 rounded-xl font-medium transition-all ${showHeader
                     ? 'bg-ctu-blue text-white hover:bg-blue-900'
                     : 'bg-white/10 text-white hover:bg-white/20 backdrop-blur-sm'
-                }`}
+                  }`}
               >
                 Join Now
               </Link>
@@ -808,9 +822,8 @@ export default function LandingPage() {
 
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className={`lg:hidden p-2 rounded-xl transition-all ${
-                !mobileMenuOpen && showHeader ? 'text-ctu-charcoal hover:bg-gray-100' : 'text-white hover:bg-white/10'
-              }`}
+              className={`lg:hidden p-2 rounded-xl transition-all ${!mobileMenuOpen && showHeader ? 'text-ctu-charcoal hover:bg-gray-100' : 'text-white hover:bg-white/10'
+                }`}
             >
               {mobileMenuOpen ? <XMarkIcon className="w-5 h-5" /> : <Bars3Icon className="w-5 h-5" />}
             </button>
@@ -833,11 +846,10 @@ export default function LandingPage() {
                 <button
                   key={section.id}
                   onClick={() => scrollTo(section.id)}
-                  className={`text-2xl sm:text-3xl font-display font-bold transition-all ${
-                    activeSection === section.id
+                  className={`text-2xl sm:text-3xl font-display font-bold transition-all ${activeSection === section.id
                       ? 'text-ctu-marigold scale-110 drop-shadow-sm'
                       : 'text-white/75 hover:text-white hover:scale-105'
-                  }`}
+                    }`}
                 >
                   {section.label}
                 </button>
@@ -897,12 +909,12 @@ export default function LandingPage() {
                 vacancies_count: 1000,
                 fb_url: PESO_FB_PAGE_URL,
                 poster_url:
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923911128_1118169227707880_6692897517334989093_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=NSSUAb3lexIQ7kNvwF-SgcN&_nc_oc=AdrM8jx7TCanNB98DjPlVN_3I5EHfvMBXUuRRqUN6-eEef_8MQxIFs_KgkcpXg5D8PSPRa2NRmzeraq3XHDDhLXw&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSykAbrwIrhKWIPk7M9FJu0Tz0a09IS5AIKNX_OjLTxWQ&oe=6B0CD947',
+                  'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200&q=85',
                 gallery_images: [
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923911128_1118169227707880_6692897517334989093_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=NSSUAb3lexIQ7kNvwF-SgcN&_nc_oc=AdrM8jx7TCanNB98DjPlVN_3I5EHfvMBXUuRRqUN6-eEef_8MQxIFs_KgkcpXg5D8PSPRa2NRmzeraq3XHDDhLXw&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSykAbrwIrhKWIPk7M9FJu0Tz0a09IS5AIKNX_OjLTxWQ&oe=6B0CD947',
-                  'https://scontent.fceb1-3.fna.fbcdn.net/v/t39.30808-6/925373954_1118169224374547_802658889830779117_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwGSsan-&_nc_oc=Adr5G0ImkhUBgia_zG5kAI0TDMdJVRSWmqFBhFf4bndr96gPH6WXho4TX2wJyoyGCg01IWA1njDSCMWg-sMhoAXw&_nc_zt=23&_nc_ht=scontent.fceb1-3.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQcSBLyymv_86DMs5qtRNzRJAjCKaGmdnCWcDMqBrtDsg&oe=6B0BC122',
-                  'https://scontent.fceb1-5.fna.fbcdn.net/v/t39.30808-6/928472117_1118169207707882_613547556650700031_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=7W4vQ6J4XTIQ7kNvwG5494y&_nc_oc=Adpj0w0t1-t12nL4r5u23V8k1v4&_nc_zt=23&_nc_ht=scontent.fceb1-5.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQTL8N8L3F-rBq-U5Xk&oe=6B0CE120',
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/923780437_1118169297707873_7041296306908408836_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=kQf-wU5hG88Q7kNvwFlm1L7&_nc_oc=Adr93bN2x5L&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQSqK98Yw7Z&oe=6B0CE3A9',
+                  'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200&q=85',
+                  'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
+                  'https://images.unsplash.com/photo-1497366216548-37526070297c?w=1200&q=85',
+                  'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=1200&q=85',
                 ],
                 poster_avatar_url: null,
               },
@@ -926,9 +938,9 @@ export default function LandingPage() {
                 vacancies_count: 1000,
                 fb_url: PESO_FB_PAGE_URL,
                 poster_url:
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/924087287_1116813584510111_3991031352338831839_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=y4o5rG6yW7IQ7kNvwE5H-u4&_nc_oc=Adrcw8L-d3w7Q7nL8L9jQoU6p0o&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQQ-a728L1hL53Jg&oe=6B0C68E2',
+                  'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
                 gallery_images: [
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/924087287_1116813584510111_3991031352338831839_n.jpg?stp=dst-jpg_s720x720_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=y4o5rG6yW7IQ7kNvwE5H-u4&_nc_oc=Adrcw8L-d3w7Q7nL8L9jQoU6p0o&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=DDO-jolAoJmk5ZWRjtwcbg&oh=00_AQQ-a728L1hL53Jg&oe=6B0C68E2',
+                  'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=85',
                 ],
                 poster_avatar_url: null,
               },
@@ -951,11 +963,10 @@ export default function LandingPage() {
                 created_at: '2026-11-20T00:39:55Z',
                 vacancies_count: 150,
                 fb_url: PESO_FB_PAGE_URL,
-                poster_url:
-                  'https://scontent.fceb1-3.fna.fbcdn.net/v/t39.30808-6/890413888_1098406179684185_6024447272361947969_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwGSsan-&_nc_oc=Adr5G0ImkhUBgia_zG5kAI0TDMdJVRSWmqFBhFf4bndr96gPH6WXho4TX2wJyoyGCg01IWA1njDSCMWg-sMhoAXw&_nc_zt=23&_nc_ht=scontent.fceb1-3.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQcSBLyymv_86DMs5qtRNzRJAjCKaGmdnCWcDMqBrtDsg&oe=6B0BC122',
+                poster_url: '/image/minebeamitsumi-peso-naga-2.jpg',
                 gallery_images: [
-                  'https://scontent.fceb1-3.fna.fbcdn.net/v/t39.30808-6/890413888_1098406179684185_6024447272361947969_n.jpg?stp=dst-jpg_p526x296_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=Nuj2x7-DfcMQ7kNvwGSsan-&_nc_oc=Adr5G0ImkhUBgia_zG5kAI0TDMdJVRSWmqFBhFf4bndr96gPH6WXho4TX2wJyoyGCg01IWA1njDSCMWg-sMhoAXw&_nc_zt=23&_nc_ht=scontent.fceb1-3.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQcSBLyymv_86DMs5qtRNzRJAjCKaGmdnCWcDMqBrtDsg&oe=6B0BC122',
                   '/image/minebeamitsumi-peso-naga-2.jpg',
+                  'https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?w=1200&q=85',
                 ],
                 poster_avatar_url: null,
               },
@@ -979,10 +990,10 @@ export default function LandingPage() {
                 vacancies_count: 15,
                 fb_url: PESO_FB_PAGE_URL,
                 poster_url:
-                  'https://scontent.fceb1-2.fna.fbcdn.net/v/t39.30808-6/905934058_1110806495110820_7932611558357572107_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=0kN24_CYDb0Q7kNvwEERC1c&_nc_oc=Adqkmi-EQpm5gIZgUkkCa3LBnvmeTsHcB6ImN93WBkp7llN3nUKQfB3meOiRdxbq5z95ZDoA7YG7lXexpfd0ga_t&_nc_zt=23&_nc_ht=scontent.fceb1-2.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQZpzAoUy2smbYhQL0RRce6HxgZCX6wCG3Gv3Tu2Aw2vQ&oe=6B0BD4E6',
+                  'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&q=85',
                 gallery_images: [
-                  'https://scontent.fceb1-2.fna.fbcdn.net/v/t39.30808-6/905934058_1110806495110820_7932611558357572107_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=0kN24_CYDb0Q7kNvwEERC1c&_nc_oc=Adqkmi-EQpm5gIZgUkkCa3LBnvmeTsHcB6ImN93WBkp7llN3nUKQfB3meOiRdxbq5z95ZDoA7YG7lXexpfd0ga_t&_nc_zt=23&_nc_ht=scontent.fceb1-2.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQQZpzAoUy2smbYhQL0RRce6HxgZCX6wCG3Gv3Tu2Aw2vQ&oe=6B0BD4E6',
-                  'https://scontent.fceb1-1.fna.fbcdn.net/v/t39.30808-6/904862774_1110806478444155_5575616319758607446_n.jpg?stp=dst-jpg_p261x260_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=127cfc&_nc_ohc=SvQLdFwdFEgQ7kNvwH5c4No&_nc_oc=AdpXa7goGkPYjH9iOap-abdLCj14ZN4TuCNh61KB-nbTY3-PF9camK6lwGrTXzvB2nriUqVtSbKMpo3XB5qDNGil&_nc_zt=23&_nc_ht=scontent.fceb1-1.fna&edm=ADwHzz8EAAAA&_nc_gid=j35h8NQmuMdraTwNQUpH6g&oh=00_AQTabsOJqstfvLDiEuXh9fWGh5NKpH8g7rw9e6OPpyXNLg&oe=6B0BE695',
+                  'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1200&q=85',
+                  'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1200&q=85',
                 ],
                 poster_avatar_url: null,
               },
@@ -991,8 +1002,8 @@ export default function LandingPage() {
             // Always prioritize PESO - City of Naga, Cebu Facebook jobs on the Hero section
             const rawAllJobs =
               stats?.featuredJobs &&
-              stats.featuredJobs.length > 0 &&
-              String(stats.featuredJobs[0]?.id || '').startsWith('peso-fb-')
+                stats.featuredJobs.length > 0 &&
+                String(stats.featuredJobs[0]?.id || '').startsWith('peso-fb-')
                 ? stats.featuredJobs
                 : fallbackJobs;
 
@@ -1013,17 +1024,17 @@ export default function LandingPage() {
 
             const activeSlides = selectedJob
               ? getJobRelatedSlides(selectedJob).map((s) => ({
-                  ...s,
-                  badge: 'SELECTED JOB PREVIEW',
-                }))
+                ...s,
+                badge: 'SELECTED JOB PREVIEW',
+              }))
               : PESO_CTU_SLIDES.map((s) => ({
-                  image: s.image,
-                  title: s.title,
-                  subtitle: s.subtitle,
-                  caption: s.tag,
-                  badge: s.badge,
-                  description: s.description,
-                }));
+                image: s.image,
+                title: s.title,
+                subtitle: s.subtitle,
+                caption: s.tag,
+                badge: s.badge,
+                description: s.description,
+              }));
 
             const currentSlideIdx = jobSlideIndex % activeSlides.length;
             const currentSlide = activeSlides[currentSlideIdx];
@@ -1032,97 +1043,97 @@ export default function LandingPage() {
               currentSlideIdx % PESO_CTU_SLIDES.length === 0
                 ? `${stats?.totalAlumni || 308} TRACKED ALUMNI · ${stats?.programsTracked || 5} PROGRAMS`
                 : currentSlideIdx % PESO_CTU_SLIDES.length === 1
-                ? 'TOR · DIPLOMA · GOOD MORAL · CAV'
-                : currentSlideIdx % PESO_CTU_SLIDES.length === 2
-                ? `${stats?.activeJobsCount || allJobs.length} ACTIVE JOB OPENINGS`
-                : `${stats?.employmentRate ?? 0}% EMPLOYMENT · ${stats?.mentorshipMatches ?? 0} CONNECTIONS`;
+                  ? 'TOR · DIPLOMA · GOOD MORAL · CAV'
+                  : currentSlideIdx % PESO_CTU_SLIDES.length === 2
+                    ? `${stats?.activeJobsCount || allJobs.length} ACTIVE JOB OPENINGS`
+                    : `${stats?.employmentRate ?? 0}% EMPLOYMENT · ${stats?.mentorshipMatches ?? 0} CONNECTIONS`;
 
             if (isJobsLoading || !stats) {
               return (
                 <>
                   <MobileHeroSkeleton />
                   <div className="hidden lg:flex w-full h-full flex-col justify-center -translate-y-[10px]">
-                  {/* 2-Column Flex Layout Skeleton Matching Exact lg:h-[525px] Hero Jobs View */}
-                  <div className="flex flex-col lg:flex-row items-stretch gap-4 w-full lg:h-[525px]">
-                    {/* LEFT SIDE SKELETON */}
-                    <div className="w-full lg:w-[57%] shrink-0 flex flex-col justify-between h-full gap-2.5">
-                      {/* Huge Picture Skeleton */}
-                      <div className="relative w-full h-[280px] sm:h-[320px] lg:h-auto lg:flex-1 lg:min-h-0 bg-[#0f172a]/90 border border-white/20 overflow-hidden rounded-none shadow-2xl p-4 flex flex-col justify-end animate-pulse select-none">
-                        {/* Bottom-Left Details Skeleton */}
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <div className="h-4 w-28 bg-ctu-marigold/50 rounded-none" />
-                            <div className="h-3 w-40 bg-white/20 rounded-none" />
-                          </div>
-                          <div className="h-7 w-4/5 bg-white/30 rounded-none" />
-                          <div className="h-4 w-3/5 bg-white/15 rounded-none" />
-                          {/* Slide indicators skeleton */}
-                          <div className="flex items-center gap-1.5 pt-2">
-                            <div className="h-1 w-9 bg-ctu-marigold/60 rounded-none" />
-                            <div className="h-1 w-4 bg-white/25 rounded-none" />
-                            <div className="h-1 w-4 bg-white/25 rounded-none" />
-                            <div className="h-1 w-4 bg-white/25 rounded-none" />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 2 Stacked Horizontal Description Bars Below the Huge Square Skeleton */}
-                      <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
-                        <div className="bg-white/95 border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0 animate-pulse">
-                          <div className="h-4 w-56 bg-gray-300 rounded-none" />
-                          <div className="h-4 w-28 bg-gray-300 rounded-none" />
-                        </div>
-                        <div className="bg-white/95 border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex flex-col justify-center gap-1.5 animate-pulse">
-                          <div className="h-3 w-full bg-gray-300 rounded-none" />
-                          <div className="h-3 w-4/5 bg-gray-200 rounded-none" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* CENTER VERTICAL DIVIDER SKELETON */}
-                    <div className="hidden lg:flex justify-center relative h-full shrink-0 px-0.5">
-                      <div className="w-px h-full bg-white/25" />
-                    </div>
-
-                    {/* RIGHT SIDE SKELETON */}
-                    <div className="flex-1 min-w-0 flex flex-col justify-between h-full gap-2.5">
-                      {/* 3 Stacked Rectangular Job Cards Skeleton */}
-                      <div className="flex-1 min-h-0 grid grid-rows-3 gap-2.5">
-                        {[0, 1, 2].map((idx) => (
-                          <div
-                            key={idx}
-                            className="relative w-full h-full bg-white border border-white/25 rounded-none overflow-hidden animate-pulse flex items-stretch"
-                          >
-                            <div className="w-1.5 bg-gray-300 shrink-0 rounded-none" />
-                            <div className="w-[44%] sm:w-[46%] bg-gray-200" />
-                            <div className="flex-1 pl-[34%] sm:pl-[36%] pr-4 py-2.5 flex flex-col justify-between text-right">
-                              <div className="flex flex-col items-end gap-1.5">
-                                <div className="h-3 w-32 bg-gray-300 rounded-none" />
-                                <div className="h-4 w-44 bg-gray-400 rounded-none" />
-                                <div className="h-3 w-36 bg-gray-200 rounded-none" />
-                              </div>
-                              <div className="flex items-center justify-end gap-2 pt-1 border-t border-gray-200/80">
-                                <div className="h-3 w-16 bg-gray-300 rounded-none" />
-                                <div className="h-3 w-20 bg-gray-300 rounded-none" />
-                              </div>
+                    {/* 2-Column Flex Layout Skeleton Matching Exact lg:h-[525px] Hero Jobs View */}
+                    <div className="flex flex-col lg:flex-row items-stretch gap-4 w-full lg:h-[525px]">
+                      {/* LEFT SIDE SKELETON */}
+                      <div className="w-full lg:w-[57%] shrink-0 flex flex-col justify-between h-full gap-2.5">
+                        {/* Huge Picture Skeleton */}
+                        <div className="relative w-full h-[280px] sm:h-[320px] lg:h-auto lg:flex-1 lg:min-h-0 bg-[#0f172a]/90 border border-white/20 overflow-hidden rounded-none shadow-2xl p-4 flex flex-col justify-end animate-pulse select-none">
+                          {/* Bottom-Left Details Skeleton */}
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2">
+                              <div className="h-4 w-28 bg-ctu-marigold/50 rounded-none" />
+                              <div className="h-3 w-40 bg-white/20 rounded-none" />
+                            </div>
+                            <div className="h-7 w-4/5 bg-white/30 rounded-none" />
+                            <div className="h-4 w-3/5 bg-white/15 rounded-none" />
+                            {/* Slide indicators skeleton */}
+                            <div className="flex items-center gap-1.5 pt-2">
+                              <div className="h-1 w-9 bg-ctu-marigold/60 rounded-none" />
+                              <div className="h-1 w-4 bg-white/25 rounded-none" />
+                              <div className="h-1 w-4 bg-white/25 rounded-none" />
+                              <div className="h-1 w-4 bg-white/25 rounded-none" />
                             </div>
                           </div>
-                        ))}
+                        </div>
+
+                        {/* 2 Stacked Horizontal Description Bars Below the Huge Square Skeleton */}
+                        <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
+                          <div className="bg-white/95 border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0 animate-pulse">
+                            <div className="h-4 w-56 bg-gray-300 rounded-none" />
+                            <div className="h-4 w-28 bg-gray-300 rounded-none" />
+                          </div>
+                          <div className="bg-white/95 border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex flex-col justify-center gap-1.5 animate-pulse">
+                            <div className="h-3 w-full bg-gray-300 rounded-none" />
+                            <div className="h-3 w-4/5 bg-gray-200 rounded-none" />
+                          </div>
+                        </div>
                       </div>
 
-                      {/* 2 Stacked Horizontal Bars Below the 3 Job Cards Skeleton */}
-                      <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
-                        <div className="bg-white/95 border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between animate-pulse">
-                          <div className="h-3.5 w-64 bg-gray-300 rounded-none" />
+                      {/* CENTER VERTICAL DIVIDER SKELETON */}
+                      <div className="hidden lg:flex justify-center relative h-full shrink-0 px-0.5">
+                        <div className="w-px h-full bg-white/25" />
+                      </div>
+
+                      {/* RIGHT SIDE SKELETON */}
+                      <div className="flex-1 min-w-0 flex flex-col justify-between h-full gap-2.5">
+                        {/* 3 Stacked Rectangular Job Cards Skeleton */}
+                        <div className="flex-1 min-h-0 grid grid-rows-3 gap-2.5">
+                          {[0, 1, 2].map((idx) => (
+                            <div
+                              key={idx}
+                              className="relative w-full h-full bg-white border border-white/25 rounded-none overflow-hidden animate-pulse flex items-stretch"
+                            >
+                              <div className="w-1.5 bg-gray-300 shrink-0 rounded-none" />
+                              <div className="w-[44%] sm:w-[46%] bg-gray-200" />
+                              <div className="flex-1 pl-[34%] sm:pl-[36%] pr-4 py-2.5 flex flex-col justify-between text-right">
+                                <div className="flex flex-col items-end gap-1.5">
+                                  <div className="h-3 w-32 bg-gray-300 rounded-none" />
+                                  <div className="h-4 w-44 bg-gray-400 rounded-none" />
+                                  <div className="h-3 w-36 bg-gray-200 rounded-none" />
+                                </div>
+                                <div className="flex items-center justify-end gap-2 pt-1 border-t border-gray-200/80">
+                                  <div className="h-3 w-16 bg-gray-300 rounded-none" />
+                                  <div className="h-3 w-20 bg-gray-300 rounded-none" />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                        <div className="bg-[#111c33]/95 border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center justify-between gap-3 animate-pulse">
-                          <div className="h-4 w-44 bg-white/20 rounded-none" />
-                          <div className="h-6 w-32 bg-ctu-marigold/30 rounded-none" />
+
+                        {/* 2 Stacked Horizontal Bars Below the 3 Job Cards Skeleton */}
+                        <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
+                          <div className="bg-white/95 border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between animate-pulse">
+                            <div className="h-3.5 w-64 bg-gray-300 rounded-none" />
+                          </div>
+                          <div className="bg-[#111c33]/95 border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center justify-between gap-3 animate-pulse">
+                            <div className="h-4 w-44 bg-white/20 rounded-none" />
+                            <div className="h-6 w-32 bg-ctu-marigold/30 rounded-none" />
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
                 </>
               );
             }
@@ -1159,269 +1170,278 @@ export default function LandingPage() {
                 />
 
                 <div className="hidden lg:flex w-full h-full flex-col justify-center -translate-y-[10px]">
-                {/* 2-Column Flex Layout Centered Over Hero Background (+30px height -> lg:h-[525px]) */}
-                <div className="flex flex-col lg:flex-row items-stretch gap-4 w-full lg:h-[525px]">
-                  {/* ─── LEFT SIDE: Huge Picture Slideshow Box + 2 Stacked Horizontal Description Bars ─── */}
-                  <div className="w-full lg:w-[57%] shrink-0 flex flex-col justify-between h-full gap-2.5">
-                    {/* 1. Huge Rectangular Picture Slideshow Box (First element of Jobs View to fade in) */}
-                    <motion.div
-                      initial={{ opacity: 0, y: 18 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.65, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                      className="relative w-full h-[280px] sm:h-[320px] lg:h-auto lg:flex-1 lg:min-h-0 bg-[#111827] border border-white/20 overflow-hidden rounded-none select-none shadow-2xl"
-                    >
-                      <AnimatePresence initial={false}>
-                        <motion.img
-                          key={`${selectedJob ? selectedJob.id : 'peso-ctu'}-${currentSlideIdx}`}
-                          src={currentSlide.image}
-                          alt={currentSlide.title}
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={{ duration: 0.9, ease: 'easeInOut' }}
-                          className="absolute inset-0 w-full h-full object-cover rounded-none"
-                        />
-                      </AnimatePresence>
+                  {/* 2-Column Flex Layout Centered Over Hero Background (+30px height -> lg:h-[525px]) */}
+                  <div className="flex flex-col lg:flex-row items-stretch gap-4 w-full lg:h-[525px]">
+                    {/* ─── LEFT SIDE: Huge Picture Slideshow Box + 2 Stacked Horizontal Description Bars ─── */}
+                    <div className="w-full lg:w-[57%] shrink-0 flex flex-col justify-between h-full gap-2.5">
+                      {/* 1. Huge Rectangular Picture Slideshow Box (First element of Jobs View to fade in) */}
+                      <motion.div
+                        initial={{ opacity: 0, y: 18 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.65, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                        className="relative w-full h-[280px] sm:h-[320px] lg:h-auto lg:flex-1 lg:min-h-0 bg-[#111827] border border-white/20 overflow-hidden rounded-none select-none shadow-2xl"
+                      >
+                        <AnimatePresence initial={false}>
+                          <motion.img
+                            key={`${selectedJob ? selectedJob.id : 'peso-ctu'}-${currentSlideIdx}`}
+                            src={currentSlide.image}
+                            alt={currentSlide.title}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              if (e.currentTarget.src !== LANDING_FALLBACK_JOB_IMAGE) {
+                                e.currentTarget.src = LANDING_FALLBACK_JOB_IMAGE;
+                              }
+                            }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.9, ease: 'easeInOut' }}
+                            className="absolute inset-0 w-full h-full object-cover rounded-none"
+                          />
+                        </AnimatePresence>
 
-                      {/* Dark Fade Coming Up from the Bottom */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-transparent pointer-events-none" />
+                        {/* Dark Fade Coming Up from the Bottom */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/65 to-transparent pointer-events-none" />
 
-                      {/* Bottom-Left Title & Subtitle inside Dark Bottom Fade */}
-                      <div className="absolute bottom-0 left-0 right-0 p-4 z-10 flex flex-col justify-end">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="px-2 py-0.5 bg-ctu-marigold text-black text-[9px] font-extrabold uppercase tracking-wider rounded-none">
-                            {currentSlide.badge}
-                          </span>
-                          <span className="text-[10px] font-semibold text-gray-300 uppercase tracking-wider truncate">
-                            {currentSlide.caption}
-                          </span>
+                        {/* Bottom-Left Title & Subtitle inside Dark Bottom Fade */}
+                        <div className="absolute bottom-0 left-0 right-0 p-4 z-10 flex flex-col justify-end">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="px-2 py-0.5 bg-ctu-marigold text-black text-[9px] font-extrabold uppercase tracking-wider rounded-none">
+                              {currentSlide.badge}
+                            </span>
+                            <span className="text-[10px] font-semibold text-gray-300 uppercase tracking-wider truncate">
+                              {currentSlide.caption}
+                            </span>
+                          </div>
+
+                          <h2 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight leading-tight text-left">
+                            {currentSlide.title}
+                          </h2>
+                          <p className="text-xs text-gray-200 font-medium mt-0.5 text-left truncate">
+                            {currentSlide.subtitle}
+                          </p>
+
+                          {/* Sharp Rectangular Slide Indicators */}
+                          <div className="flex items-center gap-1.5 mt-2.5">
+                            {activeSlides.map((_, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setJobSlideIndex(idx)}
+                                className={`h-1 transition-all rounded-none cursor-pointer ${idx === currentSlideIdx
+                                    ? 'w-9 bg-ctu-marigold'
+                                    : 'w-4 bg-white/35 hover:bg-white/60'
+                                  }`}
+                                aria-label={`Slide ${idx + 1}`}
+                              />
+                            ))}
+                          </div>
                         </div>
+                      </motion.div>
 
-                        <h2 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight leading-tight text-left">
-                          {currentSlide.title}
-                        </h2>
-                        <p className="text-xs text-gray-200 font-medium mt-0.5 text-left truncate">
-                          {currentSlide.subtitle}
-                        </p>
+                      {/* ─── 2 Stacked Horizontal Description Bars Below the Huge Square (Fixed 112px height matching Right Bottom Bars) ─── */}
+                      <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
+                        {/* 2. Left Bar 1: Co-Branded Header / Job Specification Strip */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 14 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.55, delay: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                          className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0"
+                        >
+                          {selectedJob ? (
+                            <>
+                              <div className="flex items-center gap-2 text-xs min-w-0">
+                                <span className="px-1.5 py-0.5 bg-ctu-blue text-white font-bold uppercase text-[9px] tracking-wider rounded-none shrink-0">
+                                  {JOB_TYPE_LABELS[selectedJob.job_type] || selectedJob.job_type || 'Full-Time'}
+                                </span>
+                                <span className="font-bold text-gray-900 truncate">{selectedJob.company_name}</span>
+                                <span className="text-gray-400 shrink-0">|</span>
+                                <span className="text-gray-700 font-medium truncate">{selectedJob.location}</span>
+                              </div>
+                              <div className="text-[11px] font-extrabold text-ctu-blue uppercase tracking-wider shrink-0">
+                                {selectedJob.salary_range || 'Competitive'}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2 text-[11px] font-extrabold text-ctu-charcoal uppercase tracking-wider truncate">
+                                <span className="w-2 h-2 bg-ctu-blue inline-block rounded-none shrink-0" />
+                                <span className="truncate">{currentOverviewSlide.barTitle}</span>
+                              </div>
+                              <span className="text-[10px] font-bold text-ctu-blue uppercase tracking-wider shrink-0">
+                                {overviewRightStat}
+                              </span>
+                            </>
+                          )}
+                        </motion.div>
 
-                        {/* Sharp Rectangular Slide Indicators */}
-                        <div className="flex items-center gap-1.5 mt-2.5">
-                          {activeSlides.map((_, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => setJobSlideIndex(idx)}
-                              className={`h-1 transition-all rounded-none cursor-pointer ${
-                                idx === currentSlideIdx
-                                  ? 'w-9 bg-ctu-marigold'
-                                  : 'w-4 bg-white/35 hover:bg-white/60'
-                              }`}
-                              aria-label={`Slide ${idx + 1}`}
-                            />
-                          ))}
-                        </div>
+                        {/* 3. Left Bar 2: Role / Program Description Block */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 14 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.55, delay: 1.0, ease: [0.22, 1, 0.36, 1] }}
+                          className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center"
+                        >
+                          {selectedJob ? (
+                            <p className="text-[11px] sm:text-xs text-gray-700 leading-relaxed line-clamp-2">
+                              <strong className="text-gray-900 uppercase">Role Overview: </strong>
+                              {selectedJob.description_preview ||
+                                `${selectedJob.position} at ${selectedJob.company_name} (${selectedJob.location}). Career opportunity coordinated with PESO City of Naga and CTU-Naga Career Placement Office.`}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] sm:text-xs text-gray-700 leading-relaxed line-clamp-2">
+                              {PESO_CTU_SLIDES[currentSlideIdx % PESO_CTU_SLIDES.length].description}
+                            </p>
+                          )}
+                        </motion.div>
                       </div>
+                    </div>
+
+                    {/* ─── 4. CENTER VERTICAL DIVIDER LINE ─── */}
+                    <motion.div
+                      initial={{ opacity: 0, scaleY: 0 }}
+                      animate={{ opacity: 1, scaleY: 1 }}
+                      transition={{ duration: 0.55, delay: 1.12, ease: [0.22, 1, 0.36, 1] }}
+                      className="hidden lg:flex justify-center relative h-full shrink-0 px-0.5 origin-top"
+                    >
+                      <div className="w-px h-full bg-white/35" />
                     </motion.div>
 
-                    {/* ─── 2 Stacked Horizontal Description Bars Below the Huge Square (Fixed 112px height matching Right Bottom Bars) ─── */}
-                    <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
-                      {/* 2. Left Bar 1: Co-Branded Header / Job Specification Strip */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 0.85, ease: [0.22, 1, 0.36, 1] }}
-                        className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0"
-                      >
-                        {selectedJob ? (
-                          <>
-                            <div className="flex items-center gap-2 text-xs min-w-0">
-                              <span className="px-1.5 py-0.5 bg-ctu-blue text-white font-bold uppercase text-[9px] tracking-wider rounded-none shrink-0">
-                                {JOB_TYPE_LABELS[selectedJob.job_type] || selectedJob.job_type || 'Full-Time'}
-                              </span>
-                              <span className="font-bold text-gray-900 truncate">{selectedJob.company_name}</span>
-                              <span className="text-gray-400 shrink-0">|</span>
-                              <span className="text-gray-700 font-medium truncate">{selectedJob.location}</span>
-                            </div>
-                            <div className="text-[11px] font-extrabold text-ctu-blue uppercase tracking-wider shrink-0">
-                              {selectedJob.salary_range || 'Competitive'}
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-2 text-[11px] font-extrabold text-ctu-charcoal uppercase tracking-wider truncate">
-                              <span className="w-2 h-2 bg-ctu-blue inline-block rounded-none shrink-0" />
-                              <span className="truncate">{currentOverviewSlide.barTitle}</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-ctu-blue uppercase tracking-wider shrink-0">
-                              {overviewRightStat}
-                            </span>
-                          </>
-                        )}
-                      </motion.div>
+                    {/* ─── RIGHT SIDE: 3 Stacked Rectangular Job Cards + 2 Bottom Horizontal Bars ─── */}
+                    <div className="flex-1 min-w-0 flex flex-col justify-between h-full gap-2.5">
+                      {/* 5, 6, 7. 3 Stacked Rectangular Job Cards fading in one by one */}
+                      <div className="flex-1 min-h-0 grid grid-rows-3 gap-2.5">
+                        {visibleJobs.map((job, idx) => {
+                          const isSelected = selectedJob && String(selectedJob.id) === String(job.id);
+                          const jobSlides = getJobRelatedSlides(job);
+                          const thumbUrl = jobSlides[0]?.image;
+                          const jobTypeLabel =
+                            JOB_TYPE_LABELS[job.job_type] ||
+                            (job.job_type
+                              ? job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)
+                              : 'Full-Time');
 
-                      {/* 3. Left Bar 2: Role / Program Description Block */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 1.0, ease: [0.22, 1, 0.36, 1] }}
-                        className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center"
-                      >
-                        {selectedJob ? (
-                          <p className="text-[11px] sm:text-xs text-gray-700 leading-relaxed line-clamp-2">
-                            <strong className="text-gray-900 uppercase">Role Overview: </strong>
-                            {selectedJob.description_preview ||
-                              `${selectedJob.position} at ${selectedJob.company_name} (${selectedJob.location}). Career opportunity coordinated with PESO City of Naga and CTU-Naga Career Placement Office.`}
-                          </p>
-                        ) : (
-                          <p className="text-[11px] sm:text-xs text-gray-700 leading-relaxed line-clamp-2">
-                            {PESO_CTU_SLIDES[currentSlideIdx % PESO_CTU_SLIDES.length].description}
-                          </p>
-                        )}
-                      </motion.div>
-                    </div>
-                  </div>
-
-                  {/* ─── 4. CENTER VERTICAL DIVIDER LINE ─── */}
-                  <motion.div
-                    initial={{ opacity: 0, scaleY: 0 }}
-                    animate={{ opacity: 1, scaleY: 1 }}
-                    transition={{ duration: 0.55, delay: 1.12, ease: [0.22, 1, 0.36, 1] }}
-                    className="hidden lg:flex justify-center relative h-full shrink-0 px-0.5 origin-top"
-                  >
-                    <div className="w-px h-full bg-white/35" />
-                  </motion.div>
-
-                  {/* ─── RIGHT SIDE: 3 Stacked Rectangular Job Cards + 2 Bottom Horizontal Bars ─── */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-between h-full gap-2.5">
-                    {/* 5, 6, 7. 3 Stacked Rectangular Job Cards fading in one by one */}
-                    <div className="flex-1 min-h-0 grid grid-rows-3 gap-2.5">
-                      {visibleJobs.map((job, idx) => {
-                        const isSelected = selectedJob && String(selectedJob.id) === String(job.id);
-                        const jobSlides = getJobRelatedSlides(job);
-                        const thumbUrl = jobSlides[0]?.image;
-                        const jobTypeLabel =
-                          JOB_TYPE_LABELS[job.job_type] ||
-                          (job.job_type
-                            ? job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)
-                            : 'Full-Time');
-
-                        return (
-                          <motion.button
-                            key={job.id}
-                            type="button"
-                            initial={{ opacity: 0, y: 16 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{
-                              duration: 0.55,
-                              delay: 1.22 + idx * 0.15,
-                              ease: [0.22, 1, 0.36, 1],
-                            }}
-                            onClick={() => {
-                              if (selectedLandingJobId === String(job.id)) {
-                                setSelectedLandingJobId(null);
-                              } else {
-                                setSelectedLandingJobId(String(job.id));
-                              }
-                              setJobSlideIndex(0);
-                            }}
-                            className={`relative w-full h-full text-left bg-white border transition-colors rounded-none p-0 flex items-stretch overflow-hidden cursor-pointer group ${
-                              isSelected
-                                ? 'border-ctu-marigold ring-2 ring-ctu-marigold/40'
-                                : 'border-white/25 hover:border-white/60'
-                            }`}
-                          >
-                            {/* Left Active Accent Strip */}
-                            <div
-                              className={`relative z-20 w-1.5 shrink-0 rounded-none transition-colors ${
-                                isSelected ? 'bg-ctu-marigold' : 'bg-ctu-blue group-hover:bg-ctu-marigold'
-                              }`}
-                            />
-
-                            {/* Seamless Faded Background Image on the Left Blending into White on the Right */}
-                            <div className="absolute inset-y-0 left-1.5 w-[44%] sm:w-[46%] overflow-hidden pointer-events-none z-0">
-                              <img
-                                src={thumbUrl}
-                                alt={job.position}
-                                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 rounded-none"
+                          return (
+                            <motion.button
+                              key={job.id}
+                              type="button"
+                              initial={{ opacity: 0, y: 16 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{
+                                duration: 0.55,
+                                delay: 1.22 + idx * 0.15,
+                                ease: [0.22, 1, 0.36, 1],
+                              }}
+                              onClick={() => {
+                                if (selectedLandingJobId === String(job.id)) {
+                                  setSelectedLandingJobId(null);
+                                } else {
+                                  setSelectedLandingJobId(String(job.id));
+                                }
+                                setJobSlideIndex(0);
+                              }}
+                              className={`relative w-full h-full text-left bg-white border transition-colors rounded-none p-0 flex items-stretch overflow-hidden cursor-pointer group ${isSelected
+                                  ? 'border-ctu-marigold ring-2 ring-ctu-marigold/40'
+                                  : 'border-white/25 hover:border-white/60'
+                                }`}
+                            >
+                              {/* Left Active Accent Strip */}
+                              <div
+                                className={`relative z-20 w-1.5 shrink-0 rounded-none transition-colors ${isSelected ? 'bg-ctu-marigold' : 'bg-ctu-blue group-hover:bg-ctu-marigold'
+                                  }`}
                               />
-                              {/* Smooth horizontal fade from image on the left into solid white on the right */}
-                              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/55 via-60% to-white" />
-                              <div className="absolute inset-y-0 right-0 w-16 bg-gradient-to-r from-transparent via-white/90 to-white" />
-                            </div>
 
-                            {/* Job Card Details Sited Over the Faded White Area (Right-Aligned) */}
-                            <div className="relative z-10 flex-1 pl-[34%] sm:pl-[36%] pr-4 py-2.5 flex flex-col justify-between min-w-0 text-right">
-                              <div>
-                                <div className="text-[10px] font-extrabold uppercase tracking-wider text-ctu-blue truncate">
-                                  {job.company_name}
+                              {/* Seamless Faded Background Image on the Left Blending into White on the Right */}
+                              <div className="absolute inset-y-0 left-1.5 w-[44%] sm:w-[46%] overflow-hidden pointer-events-none z-0">
+                                <img
+                                  src={thumbUrl}
+                                  alt={job.position}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    if (e.currentTarget.src !== LANDING_FALLBACK_JOB_IMAGE) {
+                                      e.currentTarget.src = LANDING_FALLBACK_JOB_IMAGE;
+                                    }
+                                  }}
+                                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 rounded-none"
+                                />
+                                {/* Smooth horizontal fade from image on the left into solid white on the right */}
+                                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/55 via-60% to-white" />
+                                <div className="absolute inset-y-0 right-0 w-16 bg-gradient-to-r from-transparent via-white/90 to-white" />
+                              </div>
+
+                              {/* Job Card Details Sited Over the Faded White Area (Right-Aligned) */}
+                              <div className="relative z-10 flex-1 pl-[34%] sm:pl-[36%] pr-4 py-2.5 flex flex-col justify-between min-w-0 text-right">
+                                <div>
+                                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-ctu-blue truncate">
+                                    {job.company_name}
+                                  </div>
+                                  <h4 className="text-xs sm:text-sm font-extrabold text-gray-900 mt-0.5 line-clamp-1 group-hover:text-ctu-blue transition-colors">
+                                    {job.position}
+                                  </h4>
+                                  <p className="text-[11px] text-gray-500 truncate">
+                                    {job.location}
+                                  </p>
                                 </div>
-                                <h4 className="text-xs sm:text-sm font-extrabold text-gray-900 mt-0.5 line-clamp-1 group-hover:text-ctu-blue transition-colors">
-                                  {job.position}
-                                </h4>
-                                <p className="text-[11px] text-gray-500 truncate">
-                                  {job.location}
-                                </p>
+
+                                <div className="flex items-center justify-end gap-2.5 pt-1.5 border-t border-gray-200/80 text-[10px]">
+                                  <span className="font-bold text-gray-600 uppercase">{jobTypeLabel}</span>
+                                  <span className="text-gray-300">·</span>
+                                  <span className="font-extrabold text-ctu-blue truncate">
+                                    {job.salary_range || 'Competitive'}
+                                  </span>
+                                </div>
                               </div>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
 
-                              <div className="flex items-center justify-end gap-2.5 pt-1.5 border-t border-gray-200/80 text-[10px]">
-                                <span className="font-bold text-gray-600 uppercase">{jobTypeLabel}</span>
-                                <span className="text-gray-300">·</span>
-                                <span className="font-extrabold text-ctu-blue truncate">
-                                  {job.salary_range || 'Competitive'}
-                                </span>
-                              </div>
-                            </div>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-
-                    {/* ─── 2 Stacked Horizontal Bars Below the 3 Job Cards (Fixed 112px height matching Left Bottom Bars) ─── */}
-                    <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
-                      {/* 8. Right Bottom Bar 1: PESO - City of Naga, Cebu Facebook Source Bar */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 1.67, ease: [0.22, 1, 0.36, 1] }}
-                        className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0"
-                      >
-                        <a
-                          href={PESO_FB_PAGE_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] font-extrabold uppercase tracking-wider text-ctu-blue hover:underline truncate"
+                      {/* ─── 2 Stacked Horizontal Bars Below the 3 Job Cards (Fixed 112px height matching Left Bottom Bars) ─── */}
+                      <div className="shrink-0 flex flex-col justify-between gap-2 lg:h-[112px]">
+                        {/* 8. Right Bottom Bar 1: PESO - City of Naga, Cebu Facebook Source Bar */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 14 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.55, delay: 1.67, ease: [0.22, 1, 0.36, 1] }}
+                          className="bg-white/95 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-none flex items-center justify-between gap-2 shrink-0"
                         >
-                          SOURCE: PESO - CITY OF NAGA, CEBU (OFFICIAL FACEBOOK PAGE) ↗
-                        </a>
-                      </motion.div>
+                          <a
+                            href={PESO_FB_PAGE_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[10px] font-extrabold uppercase tracking-wider text-ctu-blue hover:underline truncate"
+                          >
+                            SOURCE: PESO - CITY OF NAGA, CEBU (OFFICIAL FACEBOOK PAGE) ↗
+                          </a>
+                        </motion.div>
 
-                      {/* 9. Right Bottom Bar 2: Dark Navy "Explore More Jobs" Bar */}
-                      <motion.div
-                        initial={{ opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.55, delay: 1.82, ease: [0.22, 1, 0.36, 1] }}
-                        className="bg-[#111c33]/95 backdrop-blur-md border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <BriefcaseIcon className="w-4 h-4 text-ctu-marigold shrink-0" />
-                          <span className="text-[11px] text-gray-200 font-medium leading-snug line-clamp-2">
-                            {selectedJob
-                              ? `${selectedJob.position} — ${selectedJob.company_name}`
-                              : 'Official PESO City of Naga and Cebu Technological University Career Placement Network'}
-                          </span>
-                        </div>
-                        <Link
-                          to="/auth/register"
-                          className="shrink-0 bg-ctu-marigold hover:bg-amber-600 text-black text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-2 rounded-none inline-flex items-center gap-1.5 transition-colors"
+                        {/* 9. Right Bottom Bar 2: Dark Navy "Explore More Jobs" Bar */}
+                        <motion.div
+                          initial={{ opacity: 0, y: 14 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.55, delay: 1.82, ease: [0.22, 1, 0.36, 1] }}
+                          className="bg-[#111c33]/95 backdrop-blur-md border border-white/20 px-3.5 py-2.5 rounded-none flex-1 flex items-center justify-between gap-3"
                         >
-                          <span>Explore More Jobs</span>
-                          <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5]" />
-                        </Link>
-                      </motion.div>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <BriefcaseIcon className="w-4 h-4 text-ctu-marigold shrink-0" />
+                            <span className="text-[11px] text-gray-200 font-medium leading-snug line-clamp-2">
+                              {selectedJob
+                                ? `${selectedJob.position} — ${selectedJob.company_name}`
+                                : 'Official PESO City of Naga and Cebu Technological University Career Placement Network'}
+                            </span>
+                          </div>
+                          <Link
+                            to="/auth/register"
+                            className="shrink-0 bg-ctu-marigold hover:bg-amber-600 text-black text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-2 rounded-none inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <span>Explore More Jobs</span>
+                            <ArrowRightIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                          </Link>
+                        </motion.div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
               </>
             );
           })()}
@@ -1451,241 +1471,240 @@ export default function LandingPage() {
           />
 
           <div className="hidden lg:block">
-          <motion.div
-            initial="hidden"
-            animate={statsRevealed ? 'visible' : 'hidden'}
-            variants={container}
-            className="mb-6 sm:mb-8"
-          >
-            <motion.span variants={fadeUp} className="text-ctu-gold text-xs uppercase tracking-[0.25em] font-semibold flex items-center gap-3">
-              <span className="w-8 h-px bg-ctu-gold/60" />
-              By the Numbers
-            </motion.span>
-            <motion.h2 variants={fadeUp} className="text-3xl sm:text-5xl font-bold font-display text-white mt-3 leading-[1.02]">
-              <span className="text-ctu-marigold">{stats ? `${stats.totalAlumni.toLocaleString()}+` : '0+'}</span>{' '}
-              Alumni Strong
-            </motion.h2>
-          </motion.div>
+            <motion.div
+              initial="hidden"
+              animate={statsRevealed ? 'visible' : 'hidden'}
+              variants={container}
+              className="mb-6 sm:mb-8"
+            >
+              <motion.span variants={fadeUp} className="text-ctu-gold text-xs uppercase tracking-[0.25em] font-semibold flex items-center gap-3">
+                <span className="w-8 h-px bg-ctu-gold/60" />
+                By the Numbers
+              </motion.span>
+              <motion.h2 variants={fadeUp} className="text-3xl sm:text-5xl font-bold font-display text-white mt-3 leading-[1.02]">
+                <span className="text-ctu-marigold">{stats ? `${stats.totalAlumni.toLocaleString()}+` : '0+'}</span>{' '}
+                Alumni Strong
+              </motion.h2>
+            </motion.div>
 
-          <BentoGridShowcase
-            revealed={statsRevealed}
-            integrations={
-              <div className="pr-2 pt-0.5 pb-1">
-                <p className="text-gray-300 text-sm sm:text-base leading-relaxed font-light">
-                  A growing community of graduates who continue to learn, connect,
-                  and build a legacy that spans generations across industries.
-                </p>
-              </div>
-            }
-            mainFeature={
-              <div className="h-full rounded-none bg-gradient-to-b from-ctu-blue/40 via-[#13223b] to-[#0b1324] border border-ctu-gold/25 p-6 flex flex-col justify-between shadow-lg">
-                <div>
-                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ctu-marigold/15 text-ctu-marigold text-[11px] font-semibold uppercase tracking-wider">
-                    <SparklesIcon className="w-3.5 h-3.5" />
-                    Verified Network
-                  </span>
-                  <h3 className="text-xl sm:text-2xl font-bold font-display text-white mt-4">
-                    Alumni Network
-                  </h3>
-                  <p className="text-xs sm:text-sm text-gray-300 mt-1.5 leading-relaxed">
-                    Graduates verified against CTU-Naga Registrar records and active across industries.
+            <BentoGridShowcase
+              revealed={statsRevealed}
+              integrations={
+                <div className="pr-2 pt-0.5 pb-1">
+                  <p className="text-gray-300 text-sm sm:text-base leading-relaxed font-light">
+                    A growing community of graduates who continue to learn, connect,
+                    and build a legacy that spans generations across industries.
                   </p>
                 </div>
-
-                <div className="my-4 flex justify-center">
-                  <AnimatedStatRing
-                    value={statConfig[0].value}
-                    label={statConfig[0].label}
-                    suffix={statConfig[0].suffix}
-                    max={statConfig[0].max}
-                  />
-                </div>
-
-                <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-300">
-                  <span>Cross-Batch Directory</span>
-                  <Link to="/auth/register" className="text-ctu-marigold font-semibold hover:underline inline-flex items-center gap-1">
-                    Join <ArrowRightIcon className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            }
-            featureTags={
-              <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-between backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-[0.2em] text-ctu-marigold font-semibold">
-                    Tracked Metrics
-                  </span>
-                  <AcademicCapIcon className="w-5 h-5 text-ctu-gold" />
-                </div>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 mt-3 text-xs">
+              }
+              mainFeature={
+                <div className="h-full rounded-none bg-gradient-to-b from-ctu-blue/40 via-[#13223b] to-[#0b1324] border border-ctu-gold/25 p-6 flex flex-col justify-between shadow-lg">
                   <div>
-                    <div className="text-white font-semibold">{stats ? `${stats.programsTracked}+` : '0+'} Programs</div>
-                    <div className="text-gray-400 text-[11px]">CTU-Naga degrees</div>
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold">Employment</div>
-                    <div className="text-gray-400 text-[11px]">Jobs &amp; career status</div>
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold">Tracer Surveys</div>
-                    <div className="text-gray-400 text-[11px]">CHED-aligned data</div>
-                  </div>
-                  <div>
-                    <div className="text-white font-semibold">Registrar Check</div>
-                    <div className="text-gray-400 text-[11px]">Verified graduates</div>
-                  </div>
-                </div>
-              </div>
-            }
-            secondaryFeature={
-              <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-center backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-[0.2em] text-blue-300 font-semibold">Connections</span>
-                  <HandRaisedIcon className="w-5 h-5 text-blue-300" />
-                </div>
-                <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
-                  Mentorship &amp; peer alumni connections accepted.
-                </p>
-                <div className="mt-3 text-5xl sm:text-6xl font-bold font-display text-white leading-none">
-                  {stats ? stats.mentorshipMatches.toLocaleString() : '0'}
-                </div>
-              </div>
-            }
-            statistic={
-              <div
-                onMouseEnter={() => setCareerHovered(true)}
-                onMouseLeave={() => setCareerHovered(false)}
-                onClick={() => setCareerHovered((v) => !v)}
-                className="relative h-full min-h-[260px] cursor-pointer"
-              >
-                {/* Whole Default Card: Slides down on hover */}
-                <motion.div
-                  initial={false}
-                  animate={{ y: careerHovered ? 140 : 0, opacity: careerHovered ? 0 : 1 }}
-                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full w-full rounded-none bg-white/[0.05] border border-white/10 p-6 flex flex-col justify-between backdrop-blur-sm"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] uppercase tracking-[0.2em] text-emerald-300 font-semibold">
-                      Career Outcomes
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ctu-marigold/15 text-ctu-marigold text-[11px] font-semibold uppercase tracking-wider">
+                      <SparklesIcon className="w-3.5 h-3.5" />
+                      Verified Network
                     </span>
-                    <ChartBarIcon className="w-5 h-5 text-emerald-300" />
-                  </div>
-
-                  <div className="my-4">
-                    <div className="text-5xl sm:text-6xl font-bold font-display text-ctu-marigold leading-none">
-                      {stats ? `${stats.employmentRate}%` : '0%'}
-                    </div>
-                    <p className="text-sm font-semibold text-white mt-2">Employment Rate</p>
-                    <p className="text-xs text-gray-400 mt-1 leading-relaxed">
-                      Graduates currently employed, self-employed, or leading businesses.
+                    <h3 className="text-xl sm:text-2xl font-bold font-display text-white mt-4">
+                      Alumni Network
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-300 mt-1.5 leading-relaxed">
+                      Graduates verified against CTU-Naga Registrar records and active across industries.
                     </p>
                   </div>
 
-                  <div>
-                    <div className="w-full h-2 bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-ctu-marigold to-emerald-400 transition-all duration-1000"
-                        style={{ width: `${Math.min(100, stats?.employmentRate ?? 0)}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[11px] text-gray-400 mt-1.5">
-                      <span>0%</span>
-                      <span className="text-emerald-300/80">Hover for breakdown</span>
-                      <span>100%</span>
-                    </div>
+                  <div className="my-4 flex justify-center">
+                    <AnimatedStatRing
+                      value={statConfig[0].value}
+                      label={statConfig[0].label}
+                      suffix={statConfig[0].suffix}
+                      max={statConfig[0].max}
+                    />
                   </div>
-                </motion.div>
 
-                {/* Whole Analytics Card: Slides in from the right */}
-                <motion.div
-                  initial={false}
-                  animate={{ x: careerHovered ? '0%' : '120%', opacity: careerHovered ? 1 : 0 }}
-                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                  className={`absolute inset-0 rounded-none bg-[#111c33] border border-emerald-400/35 p-6 flex flex-col justify-between shadow-2xl ${
-                    careerHovered ? 'pointer-events-auto' : 'pointer-events-none'
-                  }`}
-                >
+                  <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-300">
+                    <span>Cross-Batch Directory</span>
+                    <Link to="/auth/register" className="text-ctu-marigold font-semibold hover:underline inline-flex items-center gap-1">
+                      Join <ArrowRightIcon className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              }
+              featureTags={
+                <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-between backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] uppercase tracking-[0.2em] text-ctu-marigold font-semibold">
-                      Why It&apos;s {stats ? `${stats.employmentRate}%` : '0%'}
+                      Tracked Metrics
                     </span>
-                    <ChartBarIcon className="w-5 h-5 text-ctu-marigold" />
+                    <AcademicCapIcon className="w-5 h-5 text-ctu-gold" />
                   </div>
-
-                  <div className="space-y-3 my-2">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 mt-3 text-xs">
                     <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-emerald-300 font-medium">Employed / Self-Employed</span>
-                        <span className="text-white font-semibold">
-                          {stats?.employmentBreakdown?.employedCount ?? 0} of {stats?.totalAlumni ?? 0}
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-emerald-400"
-                          style={{
-                            width: `${stats?.totalAlumni ? Math.round(((stats.employmentBreakdown?.employedCount ?? 0) / stats.totalAlumni) * 100) : 0}%`,
-                          }}
-                        />
-                      </div>
+                      <div className="text-white font-semibold">{stats ? `${stats.programsTracked}+` : '0+'} Programs</div>
+                      <div className="text-gray-400 text-[11px]">CTU-Naga degrees</div>
                     </div>
-
                     <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-gray-300 font-medium">Unreported / Pending Survey</span>
-                        <span className="text-white font-semibold">
-                          {stats?.employmentBreakdown?.unreportedCount ?? (stats?.totalAlumni ?? 0)}
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 bg-white/10 overflow-hidden">
-                        <div
-                          className="h-full bg-ctu-marigold/80"
-                          style={{
-                            width: `${stats?.totalAlumni ? Math.round(((stats.employmentBreakdown?.unreportedCount ?? stats.totalAlumni) / stats.totalAlumni) * 100) : 0}%`,
-                          }}
-                        />
-                      </div>
+                      <div className="text-white font-semibold">Employment</div>
+                      <div className="text-gray-400 text-[11px]">Jobs &amp; career status</div>
                     </div>
-
-                    {(stats?.employmentBreakdown?.unemployedCount ?? 0) > 0 && (
-                      <div className="flex justify-between text-xs text-gray-400">
-                        <span>Seeking Employment</span>
-                        <span className="text-white font-medium">{stats?.employmentBreakdown?.unemployedCount}</span>
-                      </div>
-                    )}
+                    <div>
+                      <div className="text-white font-semibold">Tracer Surveys</div>
+                      <div className="text-gray-400 text-[11px]">CHED-aligned data</div>
+                    </div>
+                    <div>
+                      <div className="text-white font-semibold">Registrar Check</div>
+                      <div className="text-gray-400 text-[11px]">Verified graduates</div>
+                    </div>
                   </div>
-
-                  <p className="text-[11px] text-gray-400 leading-relaxed border-t border-white/10 pt-2.5">
-                    Most tracked alumni profiles haven&apos;t submitted their current job or tracer survey yet.
+                </div>
+              }
+              secondaryFeature={
+                <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-center backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] uppercase tracking-[0.2em] text-blue-300 font-semibold">Connections</span>
+                    <HandRaisedIcon className="w-5 h-5 text-blue-300" />
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
+                    Mentorship &amp; peer alumni connections accepted.
                   </p>
-                </motion.div>
-              </div>
-            }
-            journey={
-              <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-center backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-[0.2em] text-ctu-marigold font-semibold">Career Portal</span>
-                  <BriefcaseIcon className="w-5 h-5 text-ctu-marigold" />
-                </div>
-                <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
-                  Active verified job openings
-                </p>
-                <div className="mt-3 flex items-end justify-between gap-2">
-                  <div className="text-5xl sm:text-6xl font-bold font-display text-white leading-none">
-                    {stats?.activeJobsCount ?? 0}
+                  <div className="mt-3 text-5xl sm:text-6xl font-bold font-display text-white leading-none">
+                    {stats ? stats.mentorshipMatches.toLocaleString() : '0'}
                   </div>
-                  <button
-                    type="button"
-                    onClick={scrollToTop}
-                    className="text-xs font-semibold text-ctu-marigold hover:underline inline-flex items-center gap-1 shrink-0 pb-1"
-                  >
-                    View <ArrowRightIcon className="w-3.5 h-3.5" />
-                  </button>
                 </div>
-              </div>
-            }
-          />
+              }
+              statistic={
+                <div
+                  onMouseEnter={() => setCareerHovered(true)}
+                  onMouseLeave={() => setCareerHovered(false)}
+                  onClick={() => setCareerHovered((v) => !v)}
+                  className="relative h-full min-h-[260px] cursor-pointer"
+                >
+                  {/* Whole Default Card: Slides down on hover */}
+                  <motion.div
+                    initial={false}
+                    animate={{ y: careerHovered ? 140 : 0, opacity: careerHovered ? 0 : 1 }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    className="h-full w-full rounded-none bg-white/[0.05] border border-white/10 p-6 flex flex-col justify-between backdrop-blur-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-[0.2em] text-emerald-300 font-semibold">
+                        Career Outcomes
+                      </span>
+                      <ChartBarIcon className="w-5 h-5 text-emerald-300" />
+                    </div>
+
+                    <div className="my-4">
+                      <div className="text-5xl sm:text-6xl font-bold font-display text-ctu-marigold leading-none">
+                        {stats ? `${stats.employmentRate}%` : '0%'}
+                      </div>
+                      <p className="text-sm font-semibold text-white mt-2">Employment Rate</p>
+                      <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+                        Graduates currently employed, self-employed, or leading businesses.
+                      </p>
+                    </div>
+
+                    <div>
+                      <div className="w-full h-2 bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-ctu-marigold to-emerald-400 transition-all duration-1000"
+                          style={{ width: `${Math.min(100, stats?.employmentRate ?? 0)}%` }}
+                        />
+                      </div>
+                      <div className="flex justify-between text-[11px] text-gray-400 mt-1.5">
+                        <span>0%</span>
+                        <span className="text-emerald-300/80">Hover for breakdown</span>
+                        <span>100%</span>
+                      </div>
+                    </div>
+                  </motion.div>
+
+                  {/* Whole Analytics Card: Slides in from the right */}
+                  <motion.div
+                    initial={false}
+                    animate={{ x: careerHovered ? '0%' : '120%', opacity: careerHovered ? 1 : 0 }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    className={`absolute inset-0 rounded-none bg-[#111c33] border border-emerald-400/35 p-6 flex flex-col justify-between shadow-2xl ${careerHovered ? 'pointer-events-auto' : 'pointer-events-none'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] uppercase tracking-[0.2em] text-ctu-marigold font-semibold">
+                        Why It&apos;s {stats ? `${stats.employmentRate}%` : '0%'}
+                      </span>
+                      <ChartBarIcon className="w-5 h-5 text-ctu-marigold" />
+                    </div>
+
+                    <div className="space-y-3 my-2">
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-emerald-300 font-medium">Employed / Self-Employed</span>
+                          <span className="text-white font-semibold">
+                            {stats?.employmentBreakdown?.employedCount ?? 0} of {stats?.totalAlumni ?? 0}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-400"
+                            style={{
+                              width: `${stats?.totalAlumni ? Math.round(((stats.employmentBreakdown?.employedCount ?? 0) / stats.totalAlumni) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-300 font-medium">Unreported / Pending Survey</span>
+                          <span className="text-white font-semibold">
+                            {stats?.employmentBreakdown?.unreportedCount ?? (stats?.totalAlumni ?? 0)}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full bg-ctu-marigold/80"
+                            style={{
+                              width: `${stats?.totalAlumni ? Math.round(((stats.employmentBreakdown?.unreportedCount ?? stats.totalAlumni) / stats.totalAlumni) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {(stats?.employmentBreakdown?.unemployedCount ?? 0) > 0 && (
+                        <div className="flex justify-between text-xs text-gray-400">
+                          <span>Seeking Employment</span>
+                          <span className="text-white font-medium">{stats?.employmentBreakdown?.unemployedCount}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-gray-400 leading-relaxed border-t border-white/10 pt-2.5">
+                      Most tracked alumni profiles haven&apos;t submitted their current job or tracer survey yet.
+                    </p>
+                  </motion.div>
+                </div>
+              }
+              journey={
+                <div className="h-full rounded-none bg-white/[0.04] border border-white/10 p-5 flex flex-col justify-center backdrop-blur-sm hover:border-ctu-gold/30 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] uppercase tracking-[0.2em] text-ctu-marigold font-semibold">Career Portal</span>
+                    <BriefcaseIcon className="w-5 h-5 text-ctu-marigold" />
+                  </div>
+                  <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
+                    Active verified job openings
+                  </p>
+                  <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="text-5xl sm:text-6xl font-bold font-display text-white leading-none">
+                      {stats?.activeJobsCount ?? 0}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={scrollToTop}
+                      className="text-xs font-semibold text-ctu-marigold hover:underline inline-flex items-center gap-1 shrink-0 pb-1"
+                    >
+                      View <ArrowRightIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              }
+            />
           </div>
         </div>
       </section>

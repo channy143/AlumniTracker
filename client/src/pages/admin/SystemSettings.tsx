@@ -30,8 +30,7 @@ import {
   EnvelopeIcon,
 } from '@heroicons/react/24/outline';
 
-const ALUMNI_CHAIR_AVATAR_URL =
-  'https://scontent.fceb1-4.fna.fbcdn.net/v/t39.30808-6/926022240_10240539745383416_874558066326759145_n.jpg?stp=dst-jpg_tt6&cstp=mx2046x2048&ctp=s2046x2048&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=6ee11a&_nc_eui2=AeErVDIap8L9RF2IQdcKq3n6Dj-qECklgYEOP6oQKSWBgVUxbUchTsjj62DrbNbSP2mbGa40P1YwYhMlh63y62lc&_nc_ohc=huQIjoRcDdEQ7kNvwFiXdp0&_nc_oc=AdpompPscaInHRtCGg2S9mm3t5pSmMyzqnWodI0K2ligw99Ss6LD7qOMY5UUUe_7cS3G01I6ooWFcKRjrINd2_T9&_nc_zt=23&_nc_ht=scontent.fceb1-4.fna&_nc_gid=MnEYgJvsEMndJ1FvD7Xm6Q&_nc_ss=7b3a8&oh=00_AQSay3_nL6AZOD1tKBN2pSQ61fzSe7eay4dK1pBa0RGoHw&oe=6B0B7B44';
+const ALUMNI_CHAIR_AVATAR_URL: string | null = null;
 
 const ROLE_OPTIONS = [
   { value: 'admin', label: 'Alumni Chair', color: 'bg-purple-100 text-purple-800 border-purple-200', desc: 'Full institutional governance, settings, logs, and security controls' },
@@ -894,10 +893,11 @@ export default function SystemSettings() {
                               className="absolute inset-0 rounded-full border-2 border-white/80 pointer-events-none"
                             />
                             <div className="w-16 h-16 rounded-full border-2 border-white/95 bg-white/95 shadow-lg overflow-hidden flex items-center justify-center transition-shadow duration-200 group-hover:ring-4 group-hover:ring-white/40">
-                              {!chairImgError ? (
+                              {ALUMNI_CHAIR_AVATAR_URL && !chairImgError ? (
                                 <img
                                   src={ALUMNI_CHAIR_AVATAR_URL}
                                   alt="Sheila Marie C Lopez"
+                                  referrerPolicy="no-referrer"
                                   onError={() => setChairImgError(true)}
                                   className="w-full h-full object-cover"
                                 />
@@ -1065,10 +1065,11 @@ export default function SystemSettings() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-purple-900 font-bold text-xs">
-                      {!chairImgError ? (
+                      {ALUMNI_CHAIR_AVATAR_URL && !chairImgError ? (
                         <img
                           src={ALUMNI_CHAIR_AVATAR_URL}
                           alt="Sheila Marie C Lopez"
+                          referrerPolicy="no-referrer"
                           onError={() => setChairImgError(true)}
                           className="w-5 h-5 rounded-full object-cover border border-purple-300"
                         />
@@ -1136,7 +1137,9 @@ export default function SystemSettings() {
             badge: 'Full Governance',
             headerBg: 'from-purple-600 to-indigo-700',
             members: governanceUsers.filter((u) => u.role === 'admin'),
-            avatarUrl: !chairImgError ? ALUMNI_CHAIR_AVATAR_URL : null,
+            avatarUrl: ALUMNI_CHAIR_AVATAR_URL && !chairImgError
+              ? ALUMNI_CHAIR_AVATAR_URL
+              : (governanceUsers.find((u) => u.role === 'admin')?.profile?.avatar_url || null),
             initials: 'SL',
           },
           alumni_officer: {
